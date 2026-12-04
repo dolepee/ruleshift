@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import ganache from 'ganache';
 import { ethers } from 'ethers';
-import { extractNotice } from '../src/extractor.mjs';
+import { validateExtraction, checkEffectiveTime } from '../src/schema.mjs';
 import { modelAdapter } from '../src/model.mjs';
 import { decide, REPAY, ESCALATE } from '../src/decision.mjs';
 import { preflight, handoff } from '../src/preflight.mjs';
@@ -64,10 +64,16 @@ async function main() {
     console.log('governance', JSON.stringify({ fixture: fixture.name, key: fixture.key, value: fixture.value }));
   }
 
-  // 1. Real model extraction, verified against the audited rules.
-  const extracted = await extractNotice(text, { model: modelAdapter() });
-  console.log('extract', JSON.stringify({ ...extracted, modelProposed: undefined }));
-  if (!extracted.ok) return console.log('no decision: extraction refused', extracted.reason);
+  // 1. Real model extraction with the full schema, verified against the rules,
+  // the configured market and (below) the queued ETA.
+  const proposed = await modelAdapter()(text);
+  const checked = validateExtraction(proposed, text, {
+    market: process.env.MARKET_NAME ?? 'HBAR',
+    asset: process.env.ASSET_NAME ?? 'HBAR',
+  });
+  if (!checked.ok) return console.log('no decision: extraction refused', checked.reason, JSON.stringify(checked));
+  const extracted = { ok: true, notice: { parameter: checked.fields.parameter, newValue: checked.fields.newValue }, fields: checked.fields, method: checked.method };
+  console.log('extract', JSON.stringify({ ...extracted, sourcePassage: checked.fields.sourcePassage, marketInferred: checked.fields.marketInferred }));
 
   // 2. Live chain state.
   if (target !== 'local') {
@@ -93,6 +99,10 @@ async function main() {
     eta: Number(proposal.eta),
   };
   console.log('onchain', JSON.stringify(onchain));
+  const timing = checkEffectiveTime(extracted.fields, onchain.eta);
+  if (!timing.ok && timing.reason !== 'NO_EFFECTIVE_TIME') {
+    return console.log('no decision: refused', timing.reason, JSON.stringify(timing));
+  }
 
   // 3. Deterministic decision.
   const decision = decide({

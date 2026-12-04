@@ -22,13 +22,30 @@ export function validateExtraction(proposed, text, expected) {
   const passage = String(proposed.sourcePassage ?? '').trim();
   if (!passage) return refuse('EMPTY_PASSAGE');
   if (!text.includes(passage)) return refuse('SOURCE_NOT_VERBATIM');
-  if (norm(passage) === norm(text)) return refuse('SOURCE_TOO_BROAD');
+  let wholeNotice = false;
+  if (norm(passage) === norm(text)) {
+    // A single-sentence notice has no smaller passage to quote. That is allowed,
+    // but it is labelled as the whole notice rather than passed off as a quote.
+    const sentences = text.split(/[.!?]\s+/).filter(Boolean).length;
+    if (sentences > 1) return refuse('SOURCE_TOO_BROAD');
+    wholeNotice = true;
+  }
 
-  // Market and asset must match what this agent is configured for.
-  if (norm(proposed.market) !== norm(expected.market)) {
+  // Market and asset must match what this agent is configured for. A notice that
+  // names no market at all is accepted only because the agent is single-market,
+  // and the inference is recorded rather than hidden.
+  let marketInferred = false;
+  const named = norm(proposed.market);
+  if (!named || named === 'unknown' || named === 'none') {
+    marketInferred = true;
+  } else if (named !== norm(expected.market)) {
     return refuse('WRONG_MARKET', { expected: expected.market, got: proposed.market });
   }
-  if (expected.asset && norm(proposed.asset) !== norm(expected.asset)) {
+  let assetInferred = false;
+  const assetNamed = norm(proposed.asset);
+  if (!assetNamed || assetNamed === 'unknown' || assetNamed === 'none') {
+    assetInferred = true;
+  } else if (expected.asset && assetNamed !== norm(expected.asset)) {
     return refuse('WRONG_ASSET', { expected: expected.asset, got: proposed.asset });
   }
 
@@ -57,12 +74,15 @@ export function validateExtraction(proposed, text, expected) {
     ok: true,
     fields: {
       market: expected.market,
+      marketInferred,
+      assetInferred,
       asset: expected.asset ?? null,
       parameter: rules.notice.parameter,
       oldValue: rules.notice.oldValue ?? proposed.oldValue ?? null,
       newValue: rules.notice.newValue,
       effectiveTime: effective ?? null,
       sourcePassage: passage,
+      sourcePassageIsWholeNotice: wholeNotice,
     },
     method: 'model+verified',
   };

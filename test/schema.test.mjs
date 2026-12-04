@@ -40,11 +40,18 @@ test('a different asset is refused', () => {
   assert.equal(r.reason, 'WRONG_ASSET');
 });
 
-test('pasting the whole notice back is not an extraction', () => {
-  const text = 'Governance moves the liquidation threshold from 72% to 68%.';
+test('a whole-notice paste is refused when the notice has more than one sentence', () => {
+  const text = 'Governance moves the liquidation threshold from 72% to 68%. The change lands Friday.';
   const r = validateExtraction({ market: 'HBAR', asset: 'HBAR', parameter: 'liquidationThresholdBps', oldValue: 7200, newValue: 6800, effectiveTime: null, sourcePassage: text }, text, expected);
   assert.equal(r.ok, false);
   assert.equal(r.reason, 'SOURCE_TOO_BROAD');
+});
+
+test('a single-sentence notice may be its own passage, but it is labelled as such', () => {
+  const text = 'Governance moves the liquidation threshold from 72% to 68%.';
+  const r = validateExtraction({ market: 'HBAR', asset: 'HBAR', parameter: 'liquidationThresholdBps', oldValue: 7200, newValue: 6800, effectiveTime: null, sourcePassage: text }, text, expected);
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.fields.sourcePassageIsWholeNotice, true);
 });
 
 test('a paraphrase that is not in the notice is refused', () => {
