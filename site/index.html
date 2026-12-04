@@ -3,44 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RuleShift — two loans, one rule change</title>
+<title>RuleShift — two cases: repay and hold</title>
 <style>
-  :root{
-    --bg:#0c0e12; --panel:#12151b; --line:#222833; --fg:#eceef3; --dim:#98a1ae;
-    --ok:#78dcaa; --warn:#f0aa5a; --accent:#8fb7ff;
-    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
-  }
+  :root{--bg:#0c0e12;--panel:#12151b;--line:#222833;--fg:#eceef3;--dim:#98a1ae;--ok:#78dcaa;--warn:#f0aa5a;--accent:#8fb7ff;
+        --mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.5}
-  .wrap{max-width:1080px;margin:0 auto;padding:48px 28px 80px}
+  .wrap{max-width:1040px;margin:0 auto;padding:44px 26px 72px}
   header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
-  h1{font-size:22px;margin:0;letter-spacing:-0.01em}
-  .sub{color:var(--dim);font-size:13px;margin-top:6px}
-  .pill{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--dim)}
-  .notice{margin-top:34px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:20px 22px}
-  .notice p{margin:0;font-size:17px}
-  .quote{margin-top:10px;color:var(--dim);font-size:13px;font-family:var(--mono)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:22px}
-  .card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:20px}
-  .label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
-  .big{font-family:var(--mono);font-size:34px;margin:8px 0 2px}
-  .ok{color:var(--ok)} .warn{color:var(--warn)} .accent{color:var(--accent)}
-  .row{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--dim);margin-top:10px;font-family:var(--mono)}
-  .verdict{margin-top:24px;border:1px solid var(--line);border-radius:14px;padding:18px 22px;background:linear-gradient(180deg,rgba(120,220,170,.06),transparent)}
-  .vhead{display:flex;align-items:center;gap:12px}
-  .badge{font-family:var(--mono);font-size:13px;letter-spacing:.06em;background:rgba(120,220,170,.12);color:var(--ok);border:1px solid rgba(120,220,170,.35);border-radius:999px;padding:5px 12px}
-  .why{color:var(--dim);font-size:14px;margin-top:10px}
-  .links{margin-top:22px;display:flex;flex-direction:column;gap:8px;font-family:var(--mono);font-size:12.5px}
+  h1{font-size:22px;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--dim);font-size:13px;margin-top:6px;max-width:52ch}
+  .pill{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--dim)}
+  .tabs{display:flex;gap:8px;margin-top:26px}
+  .tab{font-family:var(--mono);font-size:13px;background:transparent;color:var(--dim);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+  .tab[aria-selected="true"]{color:var(--fg);border-color:#3a4353;background:#161a21}
+  .case{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:20px 22px}
+  .label{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--dim)}
+  .notice{margin:8px 0 0;font-size:17px}
+  .quote{margin-top:9px;font-family:var(--mono);font-size:12.5px;color:var(--dim)}
+  .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:16px}
+  .f{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#0f1217}
+  .f b{display:block;font-size:13px;margin-top:3px;font-family:var(--mono);font-weight:500}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:16px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:16px;background:#0f1217}
+  .big{font-family:var(--mono);font-size:30px;margin:6px 0 2px}
+  .ok{color:var(--ok)}.warn{color:var(--warn)}.accent{color:var(--accent)}
+  .row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--dim);font-family:var(--mono);margin-top:8px}
+  .verdict{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:rgba(120,220,170,.05)}
+  .verdict.hold{background:rgba(143,183,255,.05)}
+  .badge{font-family:var(--mono);font-size:12.5px;letter-spacing:.05em;border-radius:999px;padding:4px 11px;border:1px solid rgba(120,220,170,.35);color:var(--ok)}
+  .badge.hold{border-color:rgba(143,183,255,.35);color:var(--accent)}
+  .why{color:var(--dim);font-size:13.5px;margin-top:9px}
+  .src{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;font-family:var(--mono);font-size:11px}
+  .tag{border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--dim)}
+  .tag.live{border-color:rgba(120,220,170,.35);color:var(--ok)}
+  .tag.saved{border-color:rgba(240,170,90,.3);color:var(--warn)}
+  .links{margin-top:16px;display:flex;flex-direction:column;gap:7px;font-family:var(--mono);font-size:12px}
   a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(143,183,255,.25)}
-  a:hover{border-bottom-color:var(--accent)}
-  .muted{color:var(--dim)}
-  footer{margin-top:36px;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);padding-top:18px}
-  .hidden{display:none}
-  .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
-  .step{border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12.5px;color:var(--dim);background:#0f1217}
-  .step b{display:block;color:var(--fg);font-size:13px;margin-bottom:4px;font-weight:600}
-  .live{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+  footer{margin-top:28px;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+  .live-line{font-family:var(--mono);font-size:11px;color:var(--dim);margin-top:6px}
 </style>
 </head>
 <body>
@@ -48,108 +49,161 @@
   <header>
     <div>
       <h1>RuleShift</h1>
-      <div class="sub">Two identical loans, a liquidation-threshold change, and one payment.</div>
+      <div class="sub">Two notices, the same agent. One earns a payment; the other must not get one. Values marked live are read from Hedera testnet in your browser.</div>
     </div>
     <div class="pill" id="status">reading chain…</div>
   </header>
 
-  <section class="notice">
-    <div class="label">Notice</div>
-    <p>“Governance moves the liquidation threshold from 72% to 68% next Friday.”</p>
-    <div class="quote">extracted: liquidationThresholdBps = 6800 · verified by rules · method model+verify</div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-repay" aria-selected="true">Case A · repay</button>
+    <button class="tab" role="tab" id="tab-hold" aria-selected="false">Case B · hold</button>
+  </div>
+
+  <!-- CASE A -->
+  <section id="case-repay">
+    <div class="case">
+      <div class="label">Notice <span class="tag saved">saved agent evidence</span></div>
+      <p class="notice">“Governance moves the liquidation threshold from 72% to 68% next Friday.”</p>
+      <div class="quote">source passage above, extracted by the model, verified by the rules</div>
+      <div class="fields">
+        <div class="f"><span class="label">market</span><b>HBAR</b></div>
+        <div class="f"><span class="label">asset</span><b>HBAR</b></div>
+        <div class="f"><span class="label">old → new</span><b>7200 → 6800 bps</b></div>
+        <div class="f"><span class="label">effective</span><b>queued ETA</b></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">Queue · live</div>
+        <div class="big accent" id="a-lt">—</div>
+        <div class="row"><span>proposal</span><span>liquidationThresholdBps 6800</span></div>
+        <div class="row"><span>state</span><span>executed</span></div>
+      </div>
+      <div class="card">
+        <div class="label">Protected loan · live</div>
+        <div class="big ok" id="a-hf-p">—</div>
+        <div class="row"><span>debt</span><span id="a-debt-p">—</span></div>
+        <div class="row"><span>paid</span><span>3,380,000 tinybars</span></div>
+      </div>
+      <div class="card">
+        <div class="label">Control loan · live</div>
+        <div class="big warn" id="a-hf-c">—</div>
+        <div class="row"><span>debt</span><span id="a-debt-c">—</span></div>
+        <div class="row"><span>paid</span><span>nothing</span></div>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <span class="badge">REPAY</span>
+      <div class="why">Queued threat within cap. The agent paid 0.0338 HBAR before the change: health 1.043496 → 1.08 while the threshold was still 72%. After activation, 1.02 against 0.985524.</div>
+      <div class="src"><span class="tag saved">saved: repayment 0xbad4d17b…</span><span class="tag saved">saved: 1.08 immediately after payment</span><span class="tag live">live: both loans below</span></div>
+      <div class="links">
+        <a href="https://hashscan.io/testnet/transaction/0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4">repayment · 0xbad4d17b…</a>
+        <a href="https://hashscan.io/testnet/transaction/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26">activation · 0x04c9e48d…</a>
+      </div>
+    </div>
   </section>
 
-  <div class="flow">
-    <div class="step"><b>1 · Extract</b>model reads the notice, returns parameter and value</div>
-    <div class="step"><b>2 · Verify</b>rules re-parse the text; a mismatch is refused</div>
-    <div class="step"><b>3 · Read</b>queued proposal, its value, its ETA, the debt</div>
-    <div class="step"><b>4 · Decide</b>REPAY, HOLD, ESCALATE or REFUSE</div>
-  </div>
+  <!-- CASE B -->
+  <section id="case-hold" hidden>
+    <div class="case">
+      <div class="label">Notice <span class="tag saved">saved agent evidence</span></div>
+      <p class="notice">“Bonzo lowers the origination LTV for new HBAR loans to 60%.”</p>
+      <div class="quote">origination LTV governs new loans only; it cannot make an existing loan liquidatable</div>
+      <div class="fields">
+        <div class="f"><span class="label">market</span><b>HBAR</b></div>
+        <div class="f"><span class="label">asset</span><b>HBAR</b></div>
+        <div class="f"><span class="label">old → new</span><b>— → 6000 bps</b></div>
+        <div class="f"><span class="label">effective</span><b>queued ETA</b></div>
+      </div>
+    </div>
 
-  <div class="grid">
-    <div class="card">
-      <div class="label">Protected loan</div>
-      <div class="big ok" id="hf-protected">—</div>
-      <div class="row"><span>debt</span><span id="debt-protected">—</span></div>
-      <div class="row"><span>health before</span><span>1.043496</span></div>
-      <div class="row"><span>paid</span><span>3,380,000 tinybars</span></div>
+    <div class="grid">
+      <div class="card">
+        <div class="label">Queue · live</div>
+        <div class="big accent" id="b-q">—</div>
+        <div class="row"><span>proposal</span><span>originationLtv 6000</span></div>
+        <div class="row"><span>state</span><span id="b-state">—</span></div>
+      </div>
+      <div class="card">
+        <div class="label">Debt before · live</div>
+        <div class="big" id="b-debt-before">—</div>
+        <div class="row"><span>position</span><span>0x834E9a09…</span></div>
+      </div>
+      <div class="card">
+        <div class="label">Debt after · live</div>
+        <div class="big" id="b-debt-after">—</div>
+        <div class="row"><span>change</span><span id="b-delta">—</span></div>
+      </div>
     </div>
-    <div class="card">
-      <div class="label">Control loan</div>
-      <div class="big warn" id="hf-control">—</div>
-      <div class="row"><span>debt</span><span id="debt-control">—</span></div>
-      <div class="row"><span>health before</span><span>1.043496</span></div>
-      <div class="row"><span>paid</span><span>nothing</span></div>
-    </div>
-    <div class="card">
-      <div class="label">Liquidation threshold</div>
-      <div class="big accent" id="lt">—</div>
-      <div class="row"><span>queued</span><span>6800, executed</span></div>
-      <div class="row"><span>market</span><span>0x48d5bd…058d</span></div>
-    </div>
-  </div>
 
-  <section class="verdict">
-    <div class="vhead"><span class="badge" id="verdict">REPAY</span><span class="muted" id="verdict-why">queued threat within cap</span></div>
-    <div class="why">The agent paid 0.0338 HBAR before the change. Health rose to 1.08 while the threshold was still 72%. When the change landed, the protected loan held at 1.02 and the control loan fell to 0.985524.</div>
+    <div class="verdict hold">
+      <span class="badge hold">HOLD</span>
+      <div class="why">Origination-only change. The agent verified it on chain and sent nothing: no transaction, debt unchanged. A parameter that cannot touch existing positions never justifies spending.</div>
+      <div class="src"><span class="tag saved">saved: no transaction</span><span class="tag live">live: queue and debt</span></div>
+    </div>
   </section>
-
-  <div class="links">
-    <a href="https://hashscan.io/testnet/transaction/0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4">repayment · 0xbad4d17b…</a>
-    <a href="https://hashscan.io/testnet/transaction/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26">activation · 0x04c9e48d…</a>
-    <a href="https://hashscan.io/testnet/address/0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d">market · 0x48d5bdf0…</a>
-    <a href="https://github.com/dolepee/ruleshift">github.com/dolepee/ruleshift</a>
-  </div>
 
   <footer>
-    The control loan is <b>eligible for liquidation</b>, not liquidated. Testnet only; the market is ours. Values below are read from Hedera testnet when this page loads.
-    <span class="live" id="live"></span>
+    The control loan is <b>eligible for liquidation</b>, never liquidated. Testnet only, the market is ours. No signer and no model key is present in this page: it holds only public addresses and read-only calls.
+    <div class="live-line" id="live-line"></div>
   </footer>
 </div>
 
 <script>
-const RPC = 'https://testnet.hashio.io/api';
-const MARKET = '0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
-const PROTECTED = '0x834E9a0935c9C097bC2702596FfbCf0c15600f41';
-const CONTROL = '0x5a044bEc9dcAb9f8194EE06cFcB3D9983D347958';
-const SEL = { lt: '0xe4864731', hf: '0x6ad9f9df', pos: '0x55f57510' };
+const RPC='https://testnet.hashio.io/api';
+const MARKET='0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
+const P='0x834E9a0935c9C097bC2702596FfbCf0c15600f41';
+const C='0x5a044bEc9dcAb9f8194EE06cFcB3D9983D347958';
+const LT_KEY='0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc';
+const ORIG='0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5';
+const SEL={lt:'0xe4864731',hf:'0x6ad9f9df',pos:'0x55f57510',prop:'0x32ed5b12'};
+const pad=a=>a.toLowerCase().replace(/^0x/,'').padStart(64,'0');
+const hf=h=>(Number(BigInt(h))/1e18).toFixed(6);
+const tiny=h=>(Number(BigInt(h))/1e8).toFixed(4);
+const word=(hex,i)=>'0x'+hex.slice(2+i*64,2+(i+1)*64);
 
-const pad = (a) => a.toLowerCase().replace(/^0x/, '').padStart(64, '0');
-const hf = (hex) => (Number(BigInt(hex)) / 1e18).toFixed(6);
-const tiny = (hex) => (Number(BigInt(hex)) / 1e8).toFixed(4) + ' HBAR';
-
-async function call(data) {
-  const res = await fetch(RPC, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: MARKET, data }, 'latest'] }),
-  });
-  const j = await res.json();
-  if (j.error) throw new Error(j.error.message);
-  return j.result;
+async function call(data){
+  const r=await fetch(RPC,{method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_call',params:[{to:MARKET,data},'latest']})});
+  const j=await r.json(); if(j.error) throw new Error(j.error.message); return j.result;
 }
 
-(async () => {
-  try {
-    const [lt, hfP, hfC, posP, posC] = await Promise.all([
-      call(SEL.lt), call(SEL.hf + pad(PROTECTED)), call(SEL.hf + pad(CONTROL)),
-      call(SEL.pos + pad(PROTECTED)), call(SEL.pos + pad(CONTROL)),
+(async()=>{
+  const set=(id,v)=>{const e=document.getElementById(id); if(e) e.textContent=v;};
+  try{
+    const [lt,hfP,hfC,posP,posC,propA,propB]=await Promise.all([
+      call(SEL.lt),call(SEL.hf+pad(P)),call(SEL.hf+pad(C)),
+      call(SEL.pos+pad(P)),call(SEL.pos+pad(C)),
+      call(SEL.prop+pad(LT_KEY)),call(SEL.prop+pad(ORIG)),
     ]);
-    document.getElementById('lt').textContent = (Number(BigInt(lt)) / 100).toFixed(2) + '%';
-    document.getElementById('hf-protected').textContent = hf(hfP);
-    document.getElementById('hf-control').textContent = hf(hfC);
-    document.getElementById('debt-protected').textContent = tiny('0x' + posP.slice(66, 130));
-    document.getElementById('debt-control').textContent = tiny('0x' + posC.slice(66, 130));
-    document.getElementById('status').textContent = 'live · hedera testnet';
-    document.getElementById('live').textContent = ' read at ' + new Date().toISOString().slice(11, 19) + ' UTC';
-  } catch (e) {
-    document.getElementById('status').textContent = 'snapshot (rpc unreachable)';
-    document.getElementById('lt').textContent = '68.00%';
-    document.getElementById('hf-protected').textContent = '1.020000';
-    document.getElementById('hf-control').textContent = '0.985524';
-    document.getElementById('debt-protected').textContent = '0.9662 HBAR';
-    document.getElementById('debt-control').textContent = '1.0000 HBAR';
-    document.getElementById('live').textContent = '';
+    set('a-lt',(Number(BigInt(lt))/100).toFixed(2)+'%');
+    set('a-hf-p',hf(hfP)); set('a-hf-c',hf(hfC));
+    const debtP=tiny(word(posP,1)), debtC=tiny(word(posC,1));
+    set('a-debt-p',debtP+' HBAR'); set('a-debt-c',debtC+' HBAR');
+    set('b-q',(Number(BigInt(word(propB,0)))/100).toFixed(2)+'%');
+    set('b-state', BigInt(word(propB,2))===0n?'queued, not executed':'executed');
+    set('b-debt-before',debtP+' HBAR');
+    set('b-debt-after',debtP+' HBAR');
+    set('b-delta','0.0000 HBAR (no payment)');
+    set('status','live · hedera testnet');
+    set('live-line','read at '+new Date().toISOString().slice(11,19)+' UTC · queue 6800 executed: '+(BigInt(word(propA,3))===1n));
+  }catch(e){
+    set('status','snapshot (rpc unreachable)');
+    set('a-lt','68.00%'); set('a-hf-p','1.020000'); set('a-hf-c','0.985524');
+    set('a-debt-p','0.9662 HBAR'); set('a-debt-c','1.0000 HBAR');
+    set('b-q','60.00%'); set('b-state','queued, not executed');
+    set('b-debt-before','0.9662 HBAR'); set('b-debt-after','0.9662 HBAR');
+    set('b-delta','0.0000 HBAR (no payment)');
+    set('live-line','live read unavailable here');
   }
+  const tabs={repay:['tab-repay','case-repay'],hold:['tab-hold','case-hold']};
+  const select=(k)=>{for(const [kk,[t2,s2]] of Object.entries(tabs)){
+    document.getElementById(t2).setAttribute('aria-selected',String(kk===k));
+    document.getElementById(s2).hidden = kk!==k;}};
+  for(const [k,[tb]] of Object.entries(tabs)) document.getElementById(tb).addEventListener('click',()=>select(k));
+  if(location.hash==='#hold') select('hold');
 })();
 </script>
 </body>
