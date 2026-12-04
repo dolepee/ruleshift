@@ -1,0 +1,15 @@
+bigint: Failed to load bindings, pure JS will be used (try npm run rebuild?)
+This version of µWS is not compatible with your Node.js build:
+
+Error: Cannot find module '../binaries/uws_linux_arm64_137.node'
+Require stack:
+- /workspace/tmp/ruleshift/node_modules/ganache/node_modules/@trufflesuite/uws-js-unofficial/src/uws.js
+- /workspace/tmp/ruleshift/node_modules/ganache/dist/node/core.js
+Falling back to a NodeJS implementation; performance may be degraded.
+
+
+governance {"fixture":"liquidation LTV to 66.5%","key":"liquidationThresholdBps","value":6650}
+extract {"ok":true,"notice":{"parameter":"liquidationThresholdBps","newValue":6650},"fields":{"market":"HBAR","marketInferred":true,"assetInferred":true,"asset":"HBAR","parameter":"liquidationThresholdBps","oldValue":6650,"newValue":6650,"effectiveTime":null,"sourcePassage":"Risk committee cuts liquidatn LTV down to 66.5% from Monday.","sourcePassageIsWholeNotice":true},"method":"model+verified","sourcePassage":"Risk committee cuts liquidatn LTV down to 66.5% from Monday.","marketInferred":true}
+onchain {"queued":true,"parameter":"liquidationThresholdBps","value":"6650","eta":1796397125}
+decision {"verdict":"ESCALATE","reason":"ABOVE_CAP","minRepay":"55113235294117648","cap":"50000000000000000"}
+no transaction: HUMAN_HANDOFF_REQUIRED {"kind":"HUMAN_HANDOFF_REQUIRED","reason":"ABOVE_CAP","requiredAmount":"55113235294117648","cap":"50000000000000000","shortfall":"5113235294117648","market":"local","borrower":"0x8F7E7bf73c66189901c5fE3AD5A33Df83fBe49b6","proposal":"liquidationThresholdBps=6650","meaning":"The repayment needed to protect this loan is larger than the cap the borrower published. No transaction was sent. A person must either raise the cap deliberately or accept the position."}

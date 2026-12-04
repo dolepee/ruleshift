@@ -1,0 +1,14 @@
+bigint: Failed to load bindings, pure JS will be used (try npm run rebuild?)
+This version of µWS is not compatible with your Node.js build:
+
+Error: Cannot find module '../binaries/uws_linux_arm64_137.node'
+Require stack:
+- /workspace/tmp/ruleshift/node_modules/ganache/node_modules/@trufflesuite/uws-js-unofficial/src/uws.js
+- /workspace/tmp/ruleshift/node_modules/ganache/dist/node/core.js
+Falling back to a NodeJS implementation; performance may be degraded.
+
+
+decision {"verdict":"REPAY","minRepay":"33800000000000000"}
+stale-debt {"ok":false,"reason":"STALE_DEBT","ageSeconds":1200}
+debt-changed {"ok":false,"reason":"POSITION_CHANGED","expected":"1000000000000000000","got":"1000000000000001000"}
+control-pass {"ok":true,"amount":"33800000000000000"}

@@ -1,0 +1,1 @@
+{ "name": "liquidation LTV to 66.5%", "key": "liquidationThresholdBps", "value": 6650, "etaInSeconds": 300 }

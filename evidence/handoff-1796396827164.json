@@ -1,0 +1,11 @@
+{
+  "kind": "HUMAN_HANDOFF_REQUIRED",
+  "reason": "ABOVE_CAP",
+  "requiredAmount": "55113235294117648",
+  "cap": "50000000000000000",
+  "shortfall": "5113235294117648",
+  "market": "local",
+  "borrower": "0x8F7E7bf73c66189901c5fE3AD5A33Df83fBe49b6",
+  "proposal": "liquidationThresholdBps=6650",
+  "meaning": "The repayment needed to protect this loan is larger than the cap the borrower published. No transaction was sent. A person must either raise the cap deliberately or accept the position."
+}

@@ -114,7 +114,8 @@ async function main() {
   console.log('decision', JSON.stringify(decision));
 
   if (decision.verdict === ESCALATE) {
-    const h = handoff(decision, { borrower, proposal: `${extracted.notice.parameter}=${onchain.value}`, market: MARKET ?? 'local', cap: (await market.maxRepayCap()).toString() });
+    const borrowerId = typeof borrower === 'string' ? borrower : (borrower?.address ?? String(borrower));
+    const h = handoff(decision, { borrower: borrowerId, proposal: `${extracted.notice.parameter}=${onchain.value}`, market: process.env.MARKET ?? 'local', cap: (await market.maxRepayCap()).toString() });
     writeFileSync(new URL(`../evidence/handoff-${Date.now()}.json`, import.meta.url), JSON.stringify(h, null, 2));
     return console.log('no transaction: HUMAN_HANDOFF_REQUIRED', JSON.stringify(h));
   }

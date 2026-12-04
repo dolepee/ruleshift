@@ -1,0 +1,15 @@
+bigint: Failed to load bindings, pure JS will be used (try npm run rebuild?)
+This version of µWS is not compatible with your Node.js build:
+
+Error: Cannot find module '../binaries/uws_linux_arm64_137.node'
+Require stack:
+- /workspace/tmp/ruleshift/node_modules/ganache/node_modules/@trufflesuite/uws-js-unofficial/src/uws.js
+- /workspace/tmp/ruleshift/node_modules/ganache/dist/node/core.js
+Falling back to a NodeJS implementation; performance may be degraded.
+
+
+governance {"fixture":"borrow cap 500,000 to 1,200,000","key":"borrowCap","value":1200000}
+extract {"ok":true,"notice":{"parameter":"borrowCap","newValue":1200000},"fields":{"market":"HBAR","marketInferred":true,"assetInferred":true,"asset":"HBAR","parameter":"borrowCap","oldValue":500000,"newValue":1200000,"effectiveTime":null,"sourcePassage":"from Monday the borrow cap moves from 500,000 to 1,200,000 units.","sourcePassageIsWholeNotice":false},"method":"model+verified","sourcePassage":"from Monday the borrow cap moves from 500,000 to 1,200,000 units.","marketInferred":true}
+onchain {"queued":true,"parameter":"borrowCap","value":"1200000","eta":1796397112}
+decision {"verdict":"HOLD","reason":"PARAMETER_DOES_NOT_AFFECT_EXISTING_POSITIONS"}
+no transaction: verdict HOLD PARAMETER_DOES_NOT_AFFECT_EXISTING_POSITIONS
