@@ -6,7 +6,8 @@ const KEY = process.env.OPENAI_API_KEY ?? process.env.MODEL_API_KEY;
 
 const SYSTEM = `You extract a single protocol parameter change from a governance notice.
 Return JSON only, with exactly these seven fields:
-  "market": the market the notice names, or "unknown" if it names none
+  "market": the market the notice names, for example "HBAR"; a protocol or app
+              name such as "Bonzo" is not a market. Use "unknown" if none is named
   "asset": the asset or pair the notice names, or "unknown" if it names none
   "parameter": "liquidationThresholdBps" ONLY when the notice explicitly says
                liquidation threshold, liquidation ratio or liquidation LTV;
