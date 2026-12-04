@@ -4,6 +4,7 @@
 //   node scripts/agent.mjs --notice "Governance moves the liquidation threshold to 68%." --target local
 //   node scripts/agent.mjs --notice "..." --target testnet          (read-only, no keys)
 //   node scripts/agent.mjs --notice "..." --target testnet --send   (needs AGENT_KEY)
+//   add --fixture-model <file> to reuse a recorded extraction instead of calling a model
 import { readFileSync } from 'node:fs';
 import ganache from 'ganache';
 import { ethers } from 'ethers';
@@ -67,13 +68,20 @@ async function main() {
 
   // 1. Real model extraction with the full schema, verified against the rules,
   // the configured market and (below) the queued ETA.
-  const proposed = await modelAdapter()(text);
+  // A recorded extraction may stand in for a live model call. It is labelled
+  // `fixture` everywhere, so a keyless run is never mistaken for a model run.
+  const extractionFile = arg('fixture-model');
+  if (extractionFile) console.log('model', JSON.stringify({ method: 'fixture', file: extractionFile }));
+  const proposed = extractionFile
+    ? JSON.parse(readFileSync(new URL(`../${extractionFile}`, import.meta.url), 'utf8'))
+    : await modelAdapter()(text);
+  const checkMethod = extractionFile ? 'fixture+verified' : 'model+verified';
   const checked = validateExtraction(proposed, text, {
     market: process.env.MARKET_NAME ?? 'HBAR',
     asset: process.env.ASSET_NAME ?? 'HBAR',
   });
   if (!checked.ok) return console.log('no decision: extraction refused', checked.reason, JSON.stringify(checked));
-  const extracted = { ok: true, notice: { parameter: checked.fields.parameter, newValue: checked.fields.newValue }, fields: checked.fields, method: checked.method };
+  const extracted = { ok: true, notice: { parameter: checked.fields.parameter, newValue: checked.fields.newValue }, fields: checked.fields, method: checkMethod };
   console.log('extract', JSON.stringify({ ...extracted, sourcePassage: checked.fields.sourcePassage, marketInferred: checked.fields.marketInferred }));
 
   // 2. Live chain state.
@@ -87,7 +95,7 @@ async function main() {
     borrower = process.env.BORROWER ?? '0x834E9a0935c9C097bC2702596FfbCf0c15600f41';
     if (flag('send')) {
       const agent = new ethers.Wallet(process.env.AGENT_KEY, provider);
-      agentSigner = new ethers.Contract(process.env.MARKET, artifact.abi, agent);
+      agentSigner = new ethers.Contract(marketAddress, artifact.abi, agent);
     }
   }
 

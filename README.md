@@ -6,8 +6,8 @@ A lending market can make a healthy loan eligible for liquidation without the pr
 
 ## Start here
 
-1. `npm install` then `npm test`. Everything runs locally: 54 tests, no keys, no network, no testnet spend, no model call.
-2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local` — one full pass: model, rules, queue read, decision, payment on an in-process chain.
+1. `npm install` then `npm test`. Everything runs locally: 54 tests, no keys, no network, no testnet spend, no model call — tests use a fixture-backed adapter.
+2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local --fixture-model fixtures/extractions/threshold-68.json` — keyless full pass: recorded extraction, rules, queue read, decision, payment on an in-process chain. Drop `--fixture-model` to call a real model instead, which needs a model key.
 3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json` — the no-payment case.
 4. Read `evidence/matrix.md` for the eleven cases and the command behind each, then `evidence/export-repay.json` and `evidence/export-hold.json` for the recorded run.
 
@@ -15,12 +15,16 @@ Read-only against the live test market, no `--send`: `node scripts/agent.mjs --n
 
 ### What needs what
 
-| Step | Needs |
-|------|-------|
-| `npm test`, `--target local` | Node only. No key, no endpoint, no network. Model steps use a fixture-backed adapter in tests. |
-| `--target testnet` (read-only) | Network access to Hedera testnet RPC. No key. |
-| `--target testnet --send` | `AGENT_KEY`, and that is the only step that reads a key. |
-| Any step that calls a real model | `OPENAI_API_KEY` (or `MODEL_API_KEY`) and `MODEL_ENDPOINT`/`MODEL_NAME` if not using the default. The public site needs none of this: it is read-only. |
+| Step | Model key | Wallet key | Network |
+|------|-----------|------------|---------|
+| `npm test` | no (fixture-backed) | no | no |
+| `--target local --fixture-model <file>` | no | no | no |
+| `--target local` (real model) | yes | no | model endpoint only |
+| `--target testnet` (read-only, real model) | yes | no | testnet RPC and model endpoint |
+| `--target testnet --send` | yes, unless `--fixture-model` | `AGENT_KEY` | testnet RPC |
+| The public site | no | no | testnet RPC in the browser |
+
+The model key is `OPENAI_API_KEY` or `MODEL_API_KEY`, with `MODEL_ENDPOINT` and `MODEL_NAME` if you are not using the default. A run without `--fixture-model` fails loudly if no model key is present; it never silently falls back. The recorded transcripts in `evidence/transcripts/` came from the real adapter with this project's own key, not from a fixture.
 
 ## What is here
 
