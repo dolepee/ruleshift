@@ -14,15 +14,15 @@
 .proof{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;padding:17px 0 25px}.proof-left{min-width:0}.proof h2{font-size:13px;margin:0 0 4px}.proof p{font-size:11px;color:var(--muted);margin:0}.prooflinks{display:flex;gap:12px;flex-wrap:wrap}.prooflinks a{font-size:12px;font-weight:700;text-decoration:none;border-bottom:1px solid #608068}.prooflinks a:hover{color:var(--green)}.details{padding:0 0 20px}.details details{border-block:1px solid var(--line);padding:11px 0}.details summary{font-size:13px;font-weight:700;cursor:pointer}.detailgrid{display:grid;grid-template-columns:1fr 1fr;gap:26px;color:var(--muted);font-size:13px}.detailgrid p{margin:9px 0 3px}.foot{border-top:1px solid var(--line);padding:15px 0 26px;color:var(--muted);font-size:11px}.foot .wrap{display:flex;justify-content:space-between;gap:12px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:960px){.wrap{width:calc(100% - 42px)}.hero{grid-template-columns:1fr 290px}.workspace{grid-template-columns:minmax(0,1.27fr) minmax(292px,1fr)}.chartpad{padding:18px}.right{padding:20px 17px}}
 @media(max-width:720px){.wrap{width:calc(100% - 28px)}.top .wrap{min-height:54px}.brand{font-size:19px}.brand svg{width:25px;height:25px}.nav{gap:9px}.nav>a{display:none}.hero{padding:24px 0 19px;display:block}.hero h1{font-size:clamp(43px,9.3vw,67px)}.hero p{font-size:14px;margin:10px 0 0;max-width:100%}.workspace{grid-template-columns:1fr;border-radius:13px}.left{display:contents}.scenarios{grid-row:1}.right{grid-row:2;border-bottom:1px solid #1b3023;padding:17px 15px}.chartpad{grid-row:3;padding:14px 12px}.charthead h2{font-size:24px}.case{padding:8px 5px;gap:6px}.case .num{padding:4px}.case b{font-size:12px}.case small{font-size:10px}.graphbox svg{min-height:108px}.right h2{font-size:27px}.steps{margin:12px 0 9px}.decision{padding:8px 10px;margin-bottom:9px}.decision h3{font-size:16px}.right p{font-size:12px}.proof{grid-template-columns:1fr;gap:11px;padding:12px 0 15px}.detailgrid{grid-template-columns:1fr;gap:0}.prooflinks{gap:10px}.foot .wrap{flex-wrap:wrap}}
-</style>
+.nav a.active{text-decoration:underline}.nav .analyze-link{display:inline-flex;background:#e1efd9;color:#18452d;padding:6px 10px;border:1px solid #cddfc6;border-radius:7px;font-weight:740}.nav .analyze-link:hover{background:#d6eacb}@media(max-width:720px){.nav .analyze-link{display:inline-flex;white-space:nowrap}.nav .chip:not(.live-chip){display:none}.nav .back-link{display:inline-flex}}</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
 <a class="brand" href="/" aria-label="RuleShift home"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l8 7V6l8 7v5M4 18h16"/></svg>RuleShift</a>
-<nav class="nav" aria-label="Product navigation"><a href="#workspace">Workspace</a><a href="#proof">Evidence</a><span class="chip" id="net">Hedera testnet</span></nav>
+<nav class="nav" aria-label="Product navigation"><a href="#workspace">Replay</a><a class="analyze-link" href="/analyze/">Analyze notice ↗</a><a href="#proof">Evidence</a><span class="chip" id="net">Hedera testnet</span></nav>
 </div></header>
 <main class="wrap">
-<section class="hero" aria-labelledby="hero"><div><div class="eyebrow">Borrower protection workspace</div><h1 id="hero">Same price.<br><em>Different rules.</em></h1></div><p>A lending rule can put your loan at risk even when the price stays flat. <strong>Step through the moment RuleShift decided to act.</strong> Then try a tighter cap or a change that needs no payment.</p></section>
+<section class="hero" aria-labelledby="hero"><div><div class="eyebrow">Borrower protection workspace</div><h1 id="hero">Same price.<br><em>Different rules.</em></h1></div><p>A lending rule can put your loan at risk even when the price stays flat. <strong>Step through the moment RuleShift decided to act.</strong> Then try a tighter cap or a change that needs no payment. <a href="/analyze/">Have a notice to check?</a></p></section>
 <section class="workspace" id="workspace" aria-label="RuleShift borrower decision workspace">
 <div class="left">
 <div class="scenarios" aria-label="Choose a scenario">
@@ -189,3 +189,4 @@ draw();read();
 </script>
 </body>
 </html>
+
