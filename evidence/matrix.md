@@ -18,7 +18,7 @@ so they cost nothing.
 
 | # | Case | Command | Expected | Observed |
 |---|------|---------|----------|----------|
-| 8 | Exactly the required amount | `npm test` → boundaries: "exactly the required amount is authorised" | REPAY for 33,800,000,000,000,000 units | REPAY, no escalation |
+| 8 | Exactly the required amount | `npm test` → boundaries: "exactly the required amount is authorised" | REPAY for 33,800,000,000,000,000 units (18-decimal fixture) | REPAY, no escalation |
 | 9 | Cap one tinybar lower | `npm test` → boundaries: "a cap one tinybar lower escalates" | ESCALATE `ABOVE_CAP` | escalated, nothing sent |
 | 10 | One tinybar already spent | `npm test` → boundaries: "one tinybar already spent makes the cumulative cap refuse" | preflight `WOULD_EXCEED_CAP` | refused before signing |
 | 11 | Healthy loan after the change | `npm test` → boundaries: "a healthy loan after the change is never paid" | HOLD | held, no payment |
@@ -26,7 +26,9 @@ so they cost nothing.
 Cases 8 to 11 are also confirmed independently on a6280ce4 against the recorded
 run: 3,380,000 tinybars exactly gives REPAY; a cap one tinybar lower gives
 ESCALATE; a consumed total one tinybar over the cap makes preflight refuse; and
-a loan still above 1.0 after the change gives HOLD.
+a loan still above 1.0 after the change gives HOLD. Note the unit: the fixtures
+are 18-decimal, so "one unit" there; the live market settles in 8-decimal
+tinybars, so "one tinybar" in the independent check.
 
 ## Preflight, in the order it runs
 

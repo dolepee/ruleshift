@@ -2,23 +2,32 @@
 
 An agent that protects a loan before the rules change.
 
-A lending market can make a healthy loan eligible for liquidation without the price moving, by lowering its liquidation threshold. RuleShift reads the notice, checks that the change is actually queued on chain, computes the exact repayment that keeps the loan above its target health factor, and pays it in one atomic transaction, inside a cap the borrower set.
+A lending market can make a healthy loan eligible for liquidation without the price moving, by lowering its liquidation threshold. RuleShift reads the notice, checks that the change is actually queued on chain, computes the exact repayment that keeps the loan above its target health factor, and pays it in one atomic transaction, inside a cap configured when the test market was deployed and funded by the agent. The cap is a deployment parameter, not something a borrower sets independently.
 
 ## Start here
 
-1. `npm install` then `npm test`. Everything runs locally: 54 tests, no keys, no network, no testnet spend.
+1. `npm install` then `npm test`. Everything runs locally: 54 tests, no keys, no network, no testnet spend, no model call.
 2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local` — one full pass: model, rules, queue read, decision, payment on an in-process chain.
 3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json` — the no-payment case.
 4. Read `evidence/matrix.md` for the eleven cases and the command behind each, then `evidence/export-repay.json` and `evidence/export-hold.json` for the recorded run.
 
-Read-only against the live test market, no `--send`: `node scripts/agent.mjs --notice "<any notice>" --target testnet` prints the extraction, the queue, the verdict and the amount, and sends nothing.
+Read-only against the live test market, no `--send`: `node scripts/agent.mjs --notice "<any notice>" --target testnet` prints the extraction, the queue, the verdict and the amount, and sends nothing. On that path no key is read and no signer is constructed.
+
+### What needs what
+
+| Step | Needs |
+|------|-------|
+| `npm test`, `--target local` | Node only. No key, no endpoint, no network. Model steps use a fixture-backed adapter in tests. |
+| `--target testnet` (read-only) | Network access to Hedera testnet RPC. No key. |
+| `--target testnet --send` | `AGENT_KEY`, and that is the only step that reads a key. |
+| Any step that calls a real model | `OPENAI_API_KEY` (or `MODEL_API_KEY`) and `MODEL_ENDPOINT`/`MODEL_NAME` if not using the default. The public site needs none of this: it is read-only. |
 
 ## What is here
 
 - `contracts/RuleShiftMarket.sol` - one contract: the market, the timelocked liquidation threshold, and the repay guard.
 - `src/decision.mjs` - the deterministic decision engine. Four verdicts: REPAY, HOLD, ESCALATE, REFUSE. The language model extracts a notice; this module decides, and a convincing memo cannot make it spend.
 - `src/extractor.mjs` - notice extraction with a quoted source sentence, a model hook (`extractNotice`) whose answer must agree with the audited rules or be refused, and `validateFields()`, which rejects a model-proposed parameter or value that disagrees with the text.
-- `test/decision.test.mjs` - seven cases, including the two that matter: an unqueued memo is REFUSE, never HOLD, and a required repayment one tinybar above the cap escalates instead of spending.
+- `test/decision.test.mjs` - seven cases, including the two that matter: an unqueued memo is REFUSE, never HOLD, and a required repayment one unit above the cap escalates instead of spending (fixtures are 18-decimal; the live market settles in 8-decimal tinybars).
 - `scripts/agent.mjs` - one runnable path: notice text, a real model call, a live proposal read, the deterministic decision, and then either a paid transaction or none at all. `--target local` runs it against an in-process chain; `--target testnet` reads the deployed market and pays only with `--send`.
 - `scripts/run-gate.mjs` - reproduces the gate end to end.
 - `test/extractor.test.mjs`, `test/hold-local.test.mjs` - nine extraction cases including reworded notices, plus the HOLD proof: a borrowing-limit notice produces no payment and leaves debt, cap and balance untouched.
@@ -29,7 +38,7 @@ Read-only against the live test market, no `--send`: `node scripts/agent.mjs --n
 
 - the proposal is the liquidation-threshold proposal, is queued, is unused, and is within one day of its ETA;
 - the position still matches the debt the decision was made against;
-- the cumulative amount for that proposal is within the borrower's cap;
+- the cumulative amount for that proposal is within the deployment cap;
 - the debt read is fresh;
 - the amount is not larger than the debt (overpayment reverts, it is never clamped).
 
@@ -50,7 +59,7 @@ Governance is seeded from `fixtures/governance/*.json` before the model is calle
 - Market: `0x47601d5fff0515ebc00c708ecd99e0da091d1a3d`
 - Deploy: `0x26b3d196306fdd13c458a09d013ecf50d93988e32da734a67c1e66979866f1fa`
 - Queue (setup): `0xb0d6dc8140aad700a575c2c47027c6e21b0d5cbb63cf32b2a412ba2c73a071ee`
-- Repayment: `0xe85cc1b7fa02a4e084bebed23ed0f454fbb958392d5a15057bb8317abcce5c25`
+- Superseded prototype (non-payable, internal ledger, not evidence for the paid rail): `0xe85cc1b7fa02a4e084bebed23ed0f454fbb958392d5a15057bb8317abcce5c25`
 - Activation: `0x7595f7db07fcf4b3a449344640695f2e637a997df8a889516f9f46f9929948f2`
 - Health factor: 1.043496 before, protected 1.020211 after activation, control 0.985524
 - Second repayment for the same proposal: refused `ABOVE_CAP`
@@ -59,7 +68,13 @@ Governance is seeded from `fixtures/governance/*.json` before the model is calle
 
 Only an explicit liquidation threshold, liquidation ratio or liquidation LTV can make an existing loan liquidatable. A bare "LTV" is refused as ambiguous, and an origination or maximum LTV, which governs new loans only, is verified on chain and then yields HOLD with no payment. A borrowing limit change is HOLD for the same reason.
 
-## Funded testnet run, 4 December 2026
+## Funded testnet run, 4 December 2026 — the evidence that counts
+
+The paid repayment and its activation, first, with links:
+
+- Repayment, 3,380,000 tinybars (0.0338 HBAR): [`0xbad4d17b…`](https://hashscan.io/testnet/transaction/0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4)
+- Activation to 6800: [`0x04c9e48d…`](https://hashscan.io/testnet/transaction/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26)
+- Market: [`0x48d5bdf0…`](https://hashscan.io/testnet/address/0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d)
 
 - Market: `0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d` (account `0.0.11729190`)
 - Deploy: `0.0.7314364-1796391836-511072874`

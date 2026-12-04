@@ -2,7 +2,8 @@
 // deterministic decision -> paid transaction, or no transaction at all.
 //
 //   node scripts/agent.mjs --notice "Governance moves the liquidation threshold to 68%." --target local
-//   node scripts/agent.mjs --notice "..." --target testnet --send   (needs OWNER_KEY, AGENT_KEY)
+//   node scripts/agent.mjs --notice "..." --target testnet          (read-only, no keys)
+//   node scripts/agent.mjs --notice "..." --target testnet --send   (needs AGENT_KEY)
 import { readFileSync } from 'node:fs';
 import ganache from 'ganache';
 import { ethers } from 'ethers';
@@ -77,13 +78,17 @@ async function main() {
 
   // 2. Live chain state.
   if (target !== 'local') {
+    // Read-only by default: no key is read and no signer is constructed unless
+    // --send is passed. The public site is the fully keyless path; this CLI needs
+    // keys only when it is explicitly asked to pay.
     const provider = new ethers.JsonRpcProvider(process.env.RPC_URL ?? 'https://testnet.hashio.io/api');
-    const owner = new ethers.Wallet(process.env.OWNER_KEY, provider);
-    const agent = new ethers.Wallet(process.env.AGENT_KEY, provider);
-    market = new ethers.Contract(process.env.MARKET, artifact.abi, owner);
-    agentSigner = new ethers.Contract(process.env.MARKET, artifact.abi, agent);
-    borrower = process.env.BORROWER;
-    void owner;
+    const marketAddress = process.env.MARKET ?? '0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
+    market = new ethers.Contract(marketAddress, artifact.abi, provider);
+    borrower = process.env.BORROWER ?? '0x834E9a0935c9C097bC2702596FfbCf0c15600f41';
+    if (flag('send')) {
+      const agent = new ethers.Wallet(process.env.AGENT_KEY, provider);
+      agentSigner = new ethers.Contract(process.env.MARKET, artifact.abi, agent);
+    }
   }
 
   const key = extracted.notice.parameter === 'liquidationThresholdBps' || extracted.notice.parameter === 'originationLtv' ? LT_KEY : BORROW_KEY;
@@ -146,7 +151,9 @@ async function main() {
   if (!pre.ok) return console.log('no transaction: preflight refused', pre.reason, JSON.stringify(pre));
 
   // 4. Pay, atomically, and only what the decision authorised.
-  if (target === 'testnet' && !flag('send')) return console.log('dry run: would pay', decision.minRepay);
+  if (target === 'testnet' && !flag('send')) {
+    return console.log('dry run: no key read, no signer built, would pay', decision.minRepay);
+  }
   // The engine works in the contract's unit. Hedera hands a contract tinybars,
   // while the JSON-RPC value must be wei, so the testnet path scales by 1e10 and
   // the local chain, which is already 18-decimal, scales by 1.
