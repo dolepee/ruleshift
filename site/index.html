@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RuleShift — two loans, one rule change</title>
+<style>
+  :root{
+    --bg:#0c0e12; --panel:#12151b; --line:#222833; --fg:#eceef3; --dim:#98a1ae;
+    --ok:#78dcaa; --warn:#f0aa5a; --accent:#8fb7ff;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.5}
+  .wrap{max-width:1080px;margin:0 auto;padding:48px 28px 80px}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  h1{font-size:22px;margin:0;letter-spacing:-0.01em}
+  .sub{color:var(--dim);font-size:13px;margin-top:6px}
+  .pill{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--dim)}
+  .notice{margin-top:34px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:20px 22px}
+  .notice p{margin:0;font-size:17px}
+  .quote{margin-top:10px;color:var(--dim);font-size:13px;font-family:var(--mono)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:22px}
+  .card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:20px}
+  .label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+  .big{font-family:var(--mono);font-size:34px;margin:8px 0 2px}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .accent{color:var(--accent)}
+  .row{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--dim);margin-top:10px;font-family:var(--mono)}
+  .verdict{margin-top:24px;border:1px solid var(--line);border-radius:14px;padding:18px 22px;background:linear-gradient(180deg,rgba(120,220,170,.06),transparent)}
+  .vhead{display:flex;align-items:center;gap:12px}
+  .badge{font-family:var(--mono);font-size:13px;letter-spacing:.06em;background:rgba(120,220,170,.12);color:var(--ok);border:1px solid rgba(120,220,170,.35);border-radius:999px;padding:5px 12px}
+  .why{color:var(--dim);font-size:14px;margin-top:10px}
+  .links{margin-top:22px;display:flex;flex-direction:column;gap:8px;font-family:var(--mono);font-size:12.5px}
+  a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(143,183,255,.25)}
+  a:hover{border-bottom-color:var(--accent)}
+  .muted{color:var(--dim)}
+  footer{margin-top:36px;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);padding-top:18px}
+  .hidden{display:none}
+  .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:18px}
+  .step{border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12.5px;color:var(--dim);background:#0f1217}
+  .step b{display:block;color:var(--fg);font-size:13px;margin-bottom:4px;font-weight:600}
+  .live{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>RuleShift</h1>
+      <div class="sub">Two identical loans, a liquidation-threshold change, and one payment.</div>
+    </div>
+    <div class="pill" id="status">reading chain…</div>
+  </header>
+
+  <section class="notice">
+    <div class="label">Notice</div>
+    <p>“Governance moves the liquidation threshold from 72% to 68% next Friday.”</p>
+    <div class="quote">extracted: liquidationThresholdBps = 6800 · verified by rules · method model+verify</div>
+  </section>
+
+  <div class="flow">
+    <div class="step"><b>1 · Extract</b>model reads the notice, returns parameter and value</div>
+    <div class="step"><b>2 · Verify</b>rules re-parse the text; a mismatch is refused</div>
+    <div class="step"><b>3 · Read</b>queued proposal, its value, its ETA, the debt</div>
+    <div class="step"><b>4 · Decide</b>REPAY, HOLD, ESCALATE or REFUSE</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Protected loan</div>
+      <div class="big ok" id="hf-protected">—</div>
+      <div class="row"><span>debt</span><span id="debt-protected">—</span></div>
+      <div class="row"><span>health before</span><span>1.043496</span></div>
+      <div class="row"><span>paid</span><span>3,380,000 tinybars</span></div>
+    </div>
+    <div class="card">
+      <div class="label">Control loan</div>
+      <div class="big warn" id="hf-control">—</div>
+      <div class="row"><span>debt</span><span id="debt-control">—</span></div>
+      <div class="row"><span>health before</span><span>1.043496</span></div>
+      <div class="row"><span>paid</span><span>nothing</span></div>
+    </div>
+    <div class="card">
+      <div class="label">Liquidation threshold</div>
+      <div class="big accent" id="lt">—</div>
+      <div class="row"><span>queued</span><span>6800, executed</span></div>
+      <div class="row"><span>market</span><span>0x48d5bd…058d</span></div>
+    </div>
+  </div>
+
+  <section class="verdict">
+    <div class="vhead"><span class="badge" id="verdict">REPAY</span><span class="muted" id="verdict-why">queued threat within cap</span></div>
+    <div class="why">The agent paid 0.0338 HBAR before the change. Health rose to 1.08 while the threshold was still 72%. When the change landed, the protected loan held at 1.02 and the control loan fell to 0.985524.</div>
+  </section>
+
+  <div class="links">
+    <a href="https://hashscan.io/testnet/transaction/0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4">repayment · 0xbad4d17b…</a>
+    <a href="https://hashscan.io/testnet/transaction/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26">activation · 0x04c9e48d…</a>
+    <a href="https://hashscan.io/testnet/address/0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d">market · 0x48d5bdf0…</a>
+    <a href="https://github.com/dolepee/ruleshift">github.com/dolepee/ruleshift</a>
+  </div>
+
+  <footer>
+    The control loan is <b>eligible for liquidation</b>, not liquidated. Testnet only; the market is ours. Values below are read from Hedera testnet when this page loads.
+    <span class="live" id="live"></span>
+  </footer>
+</div>
+
+<script>
+const RPC = 'https://testnet.hashio.io/api';
+const MARKET = '0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
+const PROTECTED = '0x834E9a0935c9C097bC2702596FfbCf0c15600f41';
+const CONTROL = '0x5a044bEc9dcAb9f8194EE06cFcB3D9983D347958';
+const SEL = { lt: '0xe4864731', hf: '0x6ad9f9df', pos: '0x55f57510' };
+
+const pad = (a) => a.toLowerCase().replace(/^0x/, '').padStart(64, '0');
+const hf = (hex) => (Number(BigInt(hex)) / 1e18).toFixed(6);
+const tiny = (hex) => (Number(BigInt(hex)) / 1e8).toFixed(4) + ' HBAR';
+
+async function call(data) {
+  const res = await fetch(RPC, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: MARKET, data }, 'latest'] }),
+  });
+  const j = await res.json();
+  if (j.error) throw new Error(j.error.message);
+  return j.result;
+}
+
+(async () => {
+  try {
+    const [lt, hfP, hfC, posP, posC] = await Promise.all([
+      call(SEL.lt), call(SEL.hf + pad(PROTECTED)), call(SEL.hf + pad(CONTROL)),
+      call(SEL.pos + pad(PROTECTED)), call(SEL.pos + pad(CONTROL)),
+    ]);
+    document.getElementById('lt').textContent = (Number(BigInt(lt)) / 100).toFixed(2) + '%';
+    document.getElementById('hf-protected').textContent = hf(hfP);
+    document.getElementById('hf-control').textContent = hf(hfC);
+    document.getElementById('debt-protected').textContent = tiny('0x' + posP.slice(66, 130));
+    document.getElementById('debt-control').textContent = tiny('0x' + posC.slice(66, 130));
+    document.getElementById('status').textContent = 'live · hedera testnet';
+    document.getElementById('live').textContent = ' read at ' + new Date().toISOString().slice(11, 19) + ' UTC';
+  } catch (e) {
+    document.getElementById('status').textContent = 'snapshot (rpc unreachable)';
+    document.getElementById('lt').textContent = '68.00%';
+    document.getElementById('hf-protected').textContent = '1.020000';
+    document.getElementById('hf-control').textContent = '0.985524';
+    document.getElementById('debt-protected').textContent = '0.9662 HBAR';
+    document.getElementById('debt-control').textContent = '1.0000 HBAR';
+    document.getElementById('live').textContent = '';
+  }
+})();
+</script>
+</body>
+</html>
