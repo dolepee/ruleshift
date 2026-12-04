@@ -1,0 +1,9 @@
+{
+  "market": "HBAR",
+  "asset": "HBAR",
+  "parameter": "originationLtv",
+  "oldValue": null,
+  "newValue": 6000,
+  "effectiveTime": null,
+  "sourcePassage": "Bonzo lowers the origination LTV for new HBAR loans to 60%"
+}

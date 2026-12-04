@@ -8,10 +8,10 @@ A lending market can make a healthy loan eligible for liquidation without the pr
 
 1. `npm install` then `npm test`. Everything runs locally: 54 tests, no keys, no network, no testnet spend, no model call — tests use a fixture-backed adapter.
 2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local --fixture-model fixtures/extractions/threshold-68.json` — keyless full pass: recorded extraction, rules, queue read, decision, payment on an in-process chain. Drop `--fixture-model` to call a real model instead, which needs a model key.
-3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json` — the no-payment case.
+3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json --fixture-model fixtures/extractions/origination-60.json --fixture-model fixtures/extractions/origination-60.json` — the no-payment case, keyless.
 4. Read `evidence/matrix.md` for the eleven cases and the command behind each, then `evidence/export-repay.json` and `evidence/export-hold.json` for the recorded run.
 
-Read-only against the live test market, no `--send`: `node scripts/agent.mjs --notice "<any notice>" --target testnet` prints the extraction, the queue, the verdict and the amount, and sends nothing. On that path no key is read and no signer is constructed.
+Read-only against the live test market, no `--send`: `node scripts/agent.mjs --notice "<any notice>" --target testnet --fixture-model fixtures/extractions/threshold-68.json` prints the extraction, the queue, the verdict and the amount, and sends nothing. Add `--fixture-model` to stay keyless; without it the run calls a real model and therefore needs a model key. Either way no wallet key is read and no signer is constructed on a read path.
 
 ### What needs what
 
@@ -51,7 +51,7 @@ The model key is `OPENAI_API_KEY` or `MODEL_API_KEY`, with `MODEL_ENDPOINT` and 
 ```
 node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local
 node scripts/agent.mjs --notice "The debt ceiling is now 500,000 HBAR." --target local --fixture fixtures/governance/borrow-cap.json
-node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json
+node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json --fixture-model fixtures/extractions/origination-60.json
 ```
 
 The first extracts 6800, reads the queued tuple, decides REPAY and pays 0.0338: debt 1.0 to 0.9662, immediate health factor 1.043496 to 1.08, then 1.02 once the threshold lands at 68% against 0.985524 for the untouched control loan. The second extracts the borrowing limit, decides HOLD, and sends no transaction.
@@ -85,7 +85,8 @@ The paid repayment and its activation, first, with links:
 - Seed both loans and queue 68%: `0xda4b16bc782689e01ac1440e7ce14794b38ffcaf9feb6efb9df95be602470793`
 - Repayment: `0.0.7314364-1796391849-535583134`, 3,380,000 tinybars (0.0338 HBAR), debt 100,000,000 to 96,620,000
 - Health factor after repayment, still under the 72% threshold: 1.0802
-- Activation: `0x0b214a7208d44ae7c6cd1fc3820966f1f96cb34ee63231ec43ebc13bd1fec083`, threshold now 6800
+- Activation that follows this repayment: `0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26`, threshold now 6800
+- Earlier, unrelated activation from the first funded run: `0x0b214a72…` — kept for completeness, not part of this pair
 - Readback: protected debt 96,620,000, health factor 1.02; control debt 100,000,000, health factor 0.985524
 
 Positions are held in tinybars, the unit Hedera actually hands a contract, so 0.0338 HBAR arrives as 3,380,000. Mixing wei and tinybar scales was the one thing that bit during the live run and is now recorded here.
@@ -112,6 +113,6 @@ One market, no redeploy, five on-chain steps for the recording:
 ## Honest limits
 
 - The market is ours, one asset, one borrower, one metric. No liquidator bot, and the control loan becomes eligible for liquidation, it is not liquidated.
-- That gate record used the internal-credit version of `repay()`. The payable version in this commit has not yet been deployed: it compiles to 4,917 bytes, and a deploy of that size needs roughly 2.5 HBAR against a 1.99 HBAR wallet.
+- The payable `repay()` is deployed and is what produced the funded repayment above. The earlier zero-value record was the internal-credit prototype and is labelled as superseded.
 - Local EVM proof: `test/repay-local.test.mjs`, seven cases against an in-process chain. A valid 0.0338 payment moves exactly 0.0338 into the market and lowers debt by exactly that; a changed position, an overpayment, a payment above the cap, a wrong queued value or ETA, a payment after the ETA, and a second payment on the same proposal each revert and leave balance, debt and cap untouched.
 - Testnet only.
