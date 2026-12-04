@@ -103,6 +103,11 @@ async function main() {
   if (!timing.ok && timing.reason !== 'NO_EFFECTIVE_TIME') {
     return console.log('no decision: refused', timing.reason, JSON.stringify(timing));
   }
+  if (!extracted.fields.effectiveTime) {
+    console.log('timing', JSON.stringify({ source: 'queue', eta: onchain.eta, iso: new Date(onchain.eta * 1000).toISOString(), note: 'the memo states no effective time, so the queue decides' }));
+  } else {
+    console.log('timing', JSON.stringify({ source: 'notice', effectiveTime: extracted.fields.effectiveTime, deltaSeconds: timing.delta }));
+  }
 
   // 3. Deterministic decision.
   const decision = decide({

@@ -14,6 +14,20 @@ so they cost nothing.
 | 6 | REFUSE, stale debt snapshot | `node --test test/preflight.test.mjs` (case 5) | `STALE_DEBT` before signing, not a revert | refused at preflight, age 1200s > 900s |
 | 7 | ESCALATE, over cap → human handoff | `node --test test/preflight.test.mjs` (handoff case) | `HUMAN_HANDOFF_REQUIRED`, shortfall written, nothing sent | handoff artefact written; no transaction |
 
+## Boundary cases
+
+| # | Case | Command | Expected | Observed |
+|---|------|---------|----------|----------|
+| 8 | Exactly the required amount | `npm test` → boundaries: "exactly the required amount is authorised" | REPAY for 33,800,000,000,000,000 units | REPAY, no escalation |
+| 9 | Cap one tinybar lower | `npm test` → boundaries: "a cap one tinybar lower escalates" | ESCALATE `ABOVE_CAP` | escalated, nothing sent |
+| 10 | One tinybar already spent | `npm test` → boundaries: "one tinybar already spent makes the cumulative cap refuse" | preflight `WOULD_EXCEED_CAP` | refused before signing |
+| 11 | Healthy loan after the change | `npm test` → boundaries: "a healthy loan after the change is never paid" | HOLD | held, no payment |
+
+Cases 8 to 11 are also confirmed independently on a6280ce4 against the recorded
+run: 3,380,000 tinybars exactly gives REPAY; a cap one tinybar lower gives
+ESCALATE; a consumed total one tinybar over the cap makes preflight refuse; and
+a loan still above 1.0 after the change gives HOLD.
+
 ## Preflight, in the order it runs
 
 1. The decision must be REPAY.

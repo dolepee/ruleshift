@@ -4,6 +4,15 @@ An agent that protects a loan before the rules change.
 
 A lending market can make a healthy loan eligible for liquidation without the price moving, by lowering its liquidation threshold. RuleShift reads the notice, checks that the change is actually queued on chain, computes the exact repayment that keeps the loan above its target health factor, and pays it in one atomic transaction, inside a cap the borrower set.
 
+## Start here
+
+1. `npm install` then `npm test`. Everything runs locally: 54 tests, no keys, no network, no testnet spend.
+2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local` — one full pass: model, rules, queue read, decision, payment on an in-process chain.
+3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json` — the no-payment case.
+4. Read `evidence/matrix.md` for the eleven cases and the command behind each, then `evidence/export-repay.json` and `evidence/export-hold.json` for the recorded run.
+
+Read-only against the live test market, no `--send`: `node scripts/agent.mjs --notice "<any notice>" --target testnet` prints the extraction, the queue, the verdict and the amount, and sends nothing.
+
 ## What is here
 
 - `contracts/RuleShiftMarket.sol` - one contract: the market, the timelocked liquidation threshold, and the repay guard.

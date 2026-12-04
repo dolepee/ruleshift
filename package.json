@@ -7,7 +7,9 @@
     "test": "test"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test test/*.test.mjs",
+    "gate": "node scripts/preflight-transcript.mjs",
+    "agent": "node scripts/agent.mjs"
   },
   "repository": {
     "type": "git",

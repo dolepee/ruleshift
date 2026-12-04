@@ -78,7 +78,9 @@ export function validateExtraction(proposed, text, expected) {
       assetInferred,
       asset: expected.asset ?? null,
       parameter: rules.notice.parameter,
-      oldValue: rules.notice.oldValue ?? proposed.oldValue ?? null,
+      // If the notice does not state an old value, it stays null. A model must not
+      // invent one by echoing the new value.
+      oldValue: rules.notice.oldValue ?? null,
       newValue: rules.notice.newValue,
       effectiveTime: effective ?? null,
       sourcePassage: passage,
