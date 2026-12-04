@@ -1,0 +1,19 @@
+{
+ "contract": "0x47601d5fff0515ebc00c708ecd99e0da091d1a3d",
+ "deployHash": "0x26b3d196306fdd13c458a09d013ecf50d93988e32da734a67c1e66979866f1fa",
+ "setupHash": "0xb0d6dc8140aad700a575c2c47027c6e21b0d5cbb63cf32b2a412ba2c73a071ee",
+ "repayHash": "0xe85cc1b7fa02a4e084bebed23ed0f454fbb958392d5a15057bb8317abcce5c25",
+ "repay": {
+  "repaid": true,
+  "before": 1.043496,
+  "after": 1.080223602484472
+ },
+ "secondRepayRefused": "ABOVE_CAP",
+ "activateHash": "0x7595f7db07fcf4b3a449344640695f2e637a997df8a889516f9f46f9929948f2",
+ "ltAfter": "6800",
+ "hf": {
+  "before": 1.043496,
+  "protected": 1.0202111801242235,
+  "control": 0.985524
+ }
+}

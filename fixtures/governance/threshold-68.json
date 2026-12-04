@@ -1,0 +1,7 @@
+{
+  "name": "liquidation threshold 72% to 68%",
+  "key": "liquidationThresholdBps",
+  "value": 6800,
+  "etaInSeconds": 45,
+  "note": "Seeded before the model runs, so the agent cannot write the queue it later agrees with."
+}

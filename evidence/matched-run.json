@@ -1,0 +1,30 @@
+{
+  "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "restore72": true,
+  "loans": {
+    "protected": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+    "control": "0x5a044bEc9dcAb9f8194EE06cFcB3D9983D347958"
+  },
+  "healthBefore": "1043496000000000000",
+  "repay": {
+    "tx": "0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4",
+    "amount": "3380000",
+    "hfAfterRepay": "1080000000000000000",
+    "debtAfter": "96620000"
+  },
+  "activate": {
+    "tx": "0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26",
+    "status": "success",
+    "threshold": 6800
+  },
+  "after": {
+    "protected": {
+      "debt": "96620000",
+      "hf": "1020000000000000000"
+    },
+    "control": {
+      "debt": "100000000",
+      "hf": "985524000000000000"
+    }
+  }
+}

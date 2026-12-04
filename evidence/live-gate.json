@@ -1,0 +1,61 @@
+{
+  "deploy": {
+    "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+    "deployHash": "0x70a56d7fcf436bd42576cf422bcb8be33a664d22aa3e6c0e019998fb27ff524f",
+    "transactionId": "0.0.7314364-1796391836-511072874"
+  },
+  "setup": {
+    "setupHash": "0xda4b16bc782689e01ac1440e7ce14794b38ffcaf9feb6efb9df95be602470793",
+    "borrower": "0xD18249666507496180111341c7a27d5F33160f3E",
+    "control": "0x0c29b6fcD250C5404CCE439E4F6D37C883543145",
+    "collateral": "144930000",
+    "debt": "100000000",
+    "eta": "1796391997"
+  },
+  "repay": {
+    "transactionId": "0.0.7314364-1796391849-535583134",
+    "amountTinybar": "3380000",
+    "amountHbar": "0.0338",
+    "debtBefore": "100000000",
+    "debtAfter": "96620000",
+    "hfAfterRepayAt72": "1080223602484472"
+  },
+  "activate": {
+    "activateHash": "0x0b214a7208d44ae7c6cd1fc3820966f1f96cb34ee63231ec43ebc13bd1fec083"
+  },
+  "readback": {
+    "thresholdBps": 6800,
+    "protected": {
+      "debt": "96620000",
+      "hf": "1020000000000000000"
+    },
+    "control": {
+      "debt": "100000000",
+      "hf": "985524000000000000"
+    }
+  },
+  "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "note": "Positions are denominated in tinybars (8 decimals), the unit Hedera hands a contract. 0.0338 HBAR arrives as 3,380,000 units.",
+  "modelBackedRun": {
+    "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+    "borrower": "0xF586fddB413d4ffEC01779f928B38DA5836512D6",
+    "proposal": "liquidationThresholdBps=6800, queued separately by the owner",
+    "extraction": "model+verify, \"The liquidation ratio for the pool is cut to 68 per cent.\"",
+    "decision": "REPAY, minRepay 3,380,000 contract units",
+    "scaling": "contract units x 10^10 = 33,800,000,000,000,000 wei",
+    "repayTx": "0xc15334ab8378e2dd984a764c381be88fe71381fae0db388392b652950175ade3",
+    "amount": "3,380,000 tinybars (0.0338 HBAR)",
+    "debt": "100,000,000 -> 96,620,000 (1.0 -> 0.9662 HBAR)",
+    "healthFactor": "0.985524 -> 1.02",
+    "originationHold": {
+      "notice": "\"Bonzo lowers the origination LTV for new HBAR loans to 60%.\"",
+      "verdict": "HOLD",
+      "reason": "ORIGINATION_ONLY_CHANGE",
+      "transaction": "none",
+      "positionAfter": [
+        "144930000",
+        "96620000"
+      ]
+    }
+  }
+}

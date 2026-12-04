@@ -1,0 +1,146 @@
+// One runnable path: notice text -> real model extraction -> live proposal read ->
+// deterministic decision -> paid transaction, or no transaction at all.
+//
+//   node scripts/agent.mjs --notice "Governance moves the liquidation threshold to 68%." --target local
+//   node scripts/agent.mjs --notice "..." --target testnet --send   (needs OWNER_KEY, AGENT_KEY)
+import { readFileSync } from 'node:fs';
+import ganache from 'ganache';
+import { ethers } from 'ethers';
+import { extractNotice } from '../src/extractor.mjs';
+import { modelAdapter } from '../src/model.mjs';
+import { decide, REPAY } from '../src/decision.mjs';
+
+const artifact = JSON.parse(readFileSync(new URL('../contracts/RuleShiftMarket.json', import.meta.url), 'utf8'));
+const LT_KEY = ethers.keccak256(ethers.toUtf8Bytes('liquidationThresholdBps'));
+const BORROW_KEY = ethers.keccak256(ethers.toUtf8Bytes('borrowCap'));
+const CAP = ethers.parseEther('0.05');
+const TARGET_HF_BPS = 10_200n;
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i === -1 ? fallback : process.argv[i + 1];
+};
+const flag = (name) => process.argv.includes(`--${name}`);
+
+function localWorld() {
+  const provider = new ethers.BrowserProvider(ganache.provider({
+    logging: { quiet: true }, wallet: { totalAccounts: 4, defaultBalance: 1000 }, chain: { hardfork: 'shanghai' },
+  }));
+  return provider;
+}
+
+async function deployLocal(provider, fixture) {
+  const [owner, agent, borrower, control] = await Promise.all([0, 1, 2, 3].map((i) => provider.getSigner(i)));
+  const market = await new ethers.ContractFactory(artifact.abi, artifact.bytecode, owner)
+    .deploy(await owner.getAddress(), await agent.getAddress(), CAP, ethers.id('policy'));
+  await market.waitForDeployment();
+  const now = BigInt((await provider.getBlock('latest')).timestamp);
+  // Governance is seeded once, from an independent fixture, before the model is
+  // called. setup() writes the proposal for the fixture's own key, so a HOLD
+  // scenario never leaves a stray liquidation proposal behind.
+  await (await market.setup(
+    await borrower.getAddress(), ethers.parseEther('1.4493'), ethers.parseEther('1'),
+    await control.getAddress(), ethers.parseEther('1.4493'), ethers.parseEther('1'),
+    ethers.keccak256(ethers.toUtf8Bytes(fixture.key)), BigInt(fixture.value), now + BigInt(fixture.etaInSeconds),
+  )).wait();
+  return { market, owner, agent, borrower, control, now, provider };
+}
+
+async function main() {
+  const text = arg('notice');
+  if (!text) throw new Error('pass --notice "..."');
+  const target = arg('target', 'local');
+
+  // 0. Independent governance, seeded before any model call.
+  let world, market, agentSigner, borrower;
+  const fixturePath = arg('fixture', 'fixtures/governance/threshold-68.json');
+  if (target === 'local') {
+    const fixture = JSON.parse(readFileSync(new URL(`../${fixturePath}`, import.meta.url), 'utf8'));
+    const provider = localWorld();
+    world = await deployLocal(provider, fixture);
+    market = world.market; agentSigner = world.market.connect(world.agent); borrower = world.borrower;
+    console.log('governance', JSON.stringify({ fixture: fixture.name, key: fixture.key, value: fixture.value }));
+  }
+
+  // 1. Real model extraction, verified against the audited rules.
+  const extracted = await extractNotice(text, { model: modelAdapter() });
+  console.log('extract', JSON.stringify({ ...extracted, modelProposed: undefined }));
+  if (!extracted.ok) return console.log('no decision: extraction refused', extracted.reason);
+
+  // 2. Live chain state.
+  if (target !== 'local') {
+    const provider = new ethers.JsonRpcProvider(process.env.RPC_URL ?? 'https://testnet.hashio.io/api');
+    const owner = new ethers.Wallet(process.env.OWNER_KEY, provider);
+    const agent = new ethers.Wallet(process.env.AGENT_KEY, provider);
+    market = new ethers.Contract(process.env.MARKET, artifact.abi, owner);
+    agentSigner = new ethers.Contract(process.env.MARKET, artifact.abi, agent);
+    borrower = process.env.BORROWER;
+    void owner;
+  }
+
+  const key = extracted.notice.parameter === 'liquidationThresholdBps' || extracted.notice.parameter === 'originationLtv' ? LT_KEY : BORROW_KEY;
+  const probeKey = extracted.notice.parameter === 'originationLtv'
+    ? ethers.keccak256(ethers.toUtf8Bytes('originationLtv'))
+    : key;
+  const proposal = await market.proposals(probeKey);
+  const position = await market.positions(borrower);
+  const onchain = {
+    queued: proposal.queued,
+    parameter: extracted.notice.parameter,
+    value: proposal.value.toString(),
+    eta: Number(proposal.eta),
+  };
+  console.log('onchain', JSON.stringify(onchain));
+
+  // 3. Deterministic decision.
+  const decision = decide({
+    notice: extracted.notice,
+    onchain,
+    position: { collateral: position.collateral, debt: position.debt, liquidationThresholdBps: Number(await market.liquidationThresholdBps()) },
+    policy: { maxRepayCap: await market.maxRepayCap(), targetHfBps: TARGET_HF_BPS, nowSeconds: Math.floor(Date.now() / 1000) },
+  });
+  console.log('decision', JSON.stringify(decision));
+
+  if (decision.verdict !== REPAY) return console.log('no transaction: verdict', decision.verdict, decision.reason);
+
+  // 4. Pay, atomically, and only what the decision authorised.
+  if (target === 'testnet' && !flag('send')) return console.log('dry run: would pay', decision.minRepay);
+  // The engine works in the contract's unit. Hedera hands a contract tinybars,
+  // while the JSON-RPC value must be wei, so the testnet path scales by 1e10 and
+  // the local chain, which is already 18-decimal, scales by 1.
+  const scale = target === 'testnet' ? 10n ** 10n : 1n;
+  const value = BigInt(decision.minRepay) * scale;
+  console.log('paying', JSON.stringify({ contractUnits: decision.minRepay, scale: scale.toString(), wei: value.toString() }));
+  const tx = await agentSigner.repay(borrower, LT_KEY, position.debt, proposal.value, proposal.eta, { value, gas: 400000n });
+  const receipt = await tx.wait();
+  const repaid = receipt.logs.map((l) => { try { return market.interface.parseLog(l); } catch { return null; } })
+    .find((e) => e?.name === 'Repaid');
+  const after = await market.positions(borrower);
+  console.log('paid', JSON.stringify({
+    hash: receipt.hash,
+    amount: repaid.args.amount.toString(),
+    debtBefore: position.debt.toString(),
+    debtAfter: after.debt.toString(),
+    hfBefore: repaid.args.healthFactorBefore.toString(),
+    hfAfter: repaid.args.healthFactorAfter.toString(),
+  }));
+
+  // 5. The change lands. Immediate health under the old threshold, then both
+  // loans under the new one.
+  if (flag('activate') && target === 'local') {
+    // The in-process chain only moves its clock when a block is mined, so time is
+    // advanced explicitly rather than waited out.
+    const latest = (await world.provider.getBlock('latest')).timestamp;
+    await world.provider.send('evm_increaseTime', [Math.max(0, Number(proposal.eta) - latest + 5)]);
+    await world.provider.send('evm_mine', []);
+    await (await market.activate(ethers.keccak256(ethers.toUtf8Bytes('liquidationThresholdBps')))).wait();
+    const control = await world.control.getAddress();
+    console.log('after activation', JSON.stringify({
+      thresholdBps: Number(await market.liquidationThresholdBps()),
+      protected: (await market.healthFactor(borrower)).toString(),
+      control: (await market.healthFactor(control)).toString(),
+    }));
+  }
+}
+
+main().catch((e) => { console.error('failed', e.shortMessage ?? e.message); process.exitCode = 1; });

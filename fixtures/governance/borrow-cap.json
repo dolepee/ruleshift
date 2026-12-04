@@ -1,0 +1,6 @@
+{
+  "name": "borrowing limit to 500,000",
+  "key": "borrowCap",
+  "value": 500000,
+  "etaInSeconds": 45
+}

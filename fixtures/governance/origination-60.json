@@ -1,0 +1,6 @@
+{
+  "name": "origination LTV to 60%",
+  "key": "originationLtv",
+  "value": 6000,
+  "etaInSeconds": 45
+}
