@@ -1,10 +1,21 @@
 {
   "case": "HOLD",
-  "market": { "name": "HBAR", "asset": "HBAR", "address": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d", "accountId": "0.0.11729190", "network": "hedera-testnet" },
+  "market": {
+    "name": "HBAR",
+    "asset": "HBAR",
+    "address": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+    "accountId": "0.0.11729190",
+    "network": "hedera-testnet"
+  },
   "notice": {
     "source": "Bonzo lowers the origination LTV for new HBAR loans to 60%.",
     "sourcePassage": "lowers the origination LTV for new HBAR loans to 60%",
-    "extraction": { "parameter": "originationLtv", "oldValue": null, "newValue": 6000, "method": "model+verified" }
+    "extraction": {
+      "parameter": "originationLtv",
+      "oldValue": null,
+      "newValue": 6000,
+      "method": "model+verified"
+    }
   },
   "queue": {
     "proposalKey": "originationLtv",
@@ -13,10 +24,37 @@
     "state": "queued, not executed"
   },
   "positions": {
-    "observed": { "id": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41", "debtBefore": "96620000", "debtAfter": "96620000", "collateral": "144930000" }
+    "observed": {
+      "id": "0xF586fddB413d4ffEC01779f928B38DA5836512D6",
+      "collateral": "144930000",
+      "debtBefore": "96620000",
+      "debtAfter": "96620000"
+    }
   },
-  "decision": { "verdict": "HOLD", "reason": "ORIGINATION_ONLY_CHANGE", "amount": "0" },
-  "receipts": { "transaction": null },
-  "outcome": { "debtChanged": false, "note": "An origination LTV governs new loans only; it cannot make an existing position liquidatable." },
-  "evidence": { "savedFrom": "evidence/live-gate.json modelBackedRun.originationHold", "liveReadable": true }
+  "decision": {
+    "verdict": "HOLD",
+    "reason": "ORIGINATION_ONLY_CHANGE",
+    "amount": "0"
+  },
+  "receipts": {
+    "transaction": null
+  },
+  "outcome": {
+    "debtChanged": false,
+    "note": "An origination LTV governs new loans only; it cannot make an existing position liquidatable."
+  },
+  "evidence": {
+    "savedFrom": "evidence/live-gate.json modelBackedRun.originationHold",
+    "liveReadable": true
+  },
+  "provenance": {
+    "run": "no-send origination HOLD, 4 December 2026, agent CLI with BORROWER=0xF586fddB413d4ffEC01779f928B38DA5836512D6 against market 0x48d5bd\u2026",
+    "note": "0x834E9a09\u2026 is the matched-REPAY borrower from the later 72\u219268 sequence. It carries the same debt figure (96,620,000) by coincidence, not because it is the HOLD subject.",
+    "queueRead": {
+      "value": "6000",
+      "eta": "1796392857",
+      "queued": true,
+      "used": false
+    }
+  }
 }
