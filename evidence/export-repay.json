@@ -1,0 +1,33 @@
+{
+  "case": "REPAY",
+  "market": { "name": "HBAR", "asset": "HBAR", "address": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d", "accountId": "0.0.11729190", "network": "hedera-testnet" },
+  "notice": {
+    "source": "Governance moves the liquidation threshold from 72% to 68% next Friday.",
+    "sourcePassage": "Governance moves the liquidation threshold from 72% to 68%",
+    "extraction": { "parameter": "liquidationThresholdBps", "oldValue": 7200, "newValue": 6800, "method": "model+verified" }
+  },
+  "queue": {
+    "proposalKey": "liquidationThresholdBps",
+    "proposalId": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+    "value": 6800,
+    "eta": 1796393084,
+    "state": "executed"
+  },
+  "positions": {
+    "protected": { "id": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41", "debtBefore": "100000000", "debtAfter": "96620000", "collateral": "144930000" },
+    "control": { "id": "0x5a044bEc9dcAb9f8194EE06cFcB3D9983D347958", "debt": "100000000", "collateral": "144930000" }
+  },
+  "decision": { "verdict": "REPAY", "reason": "QUEUED_THREAT_WITHIN_CAP", "amount": "3380000", "unit": "tinybar" },
+  "receipts": {
+    "repaymentTx": "0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4",
+    "activationTx": "0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26"
+  },
+  "outcome": {
+    "healthFactorBefore": "1.043496",
+    "healthFactorImmediatelyAfterPayment": "1.080223602484472",
+    "healthFactorProtectedAfterActivation": "1.020000",
+    "healthFactorControlAfterActivation": "0.985524",
+    "controlStatus": "eligible for liquidation, not liquidated"
+  },
+  "evidence": { "savedFrom": "evidence/live-gate.json and evidence/matched-run.json", "liveReadable": true }
+}

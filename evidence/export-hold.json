@@ -1,0 +1,22 @@
+{
+  "case": "HOLD",
+  "market": { "name": "HBAR", "asset": "HBAR", "address": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d", "accountId": "0.0.11729190", "network": "hedera-testnet" },
+  "notice": {
+    "source": "Bonzo lowers the origination LTV for new HBAR loans to 60%.",
+    "sourcePassage": "lowers the origination LTV for new HBAR loans to 60%",
+    "extraction": { "parameter": "originationLtv", "oldValue": null, "newValue": 6000, "method": "model+verified" }
+  },
+  "queue": {
+    "proposalKey": "originationLtv",
+    "proposalId": "0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5",
+    "value": 6000,
+    "state": "queued, not executed"
+  },
+  "positions": {
+    "observed": { "id": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41", "debtBefore": "96620000", "debtAfter": "96620000", "collateral": "144930000" }
+  },
+  "decision": { "verdict": "HOLD", "reason": "ORIGINATION_ONLY_CHANGE", "amount": "0" },
+  "receipts": { "transaction": null },
+  "outcome": { "debtChanged": false, "note": "An origination LTV governs new loans only; it cannot make an existing position liquidatable." },
+  "evidence": { "savedFrom": "evidence/live-gate.json modelBackedRun.originationHold", "liveReadable": true }
+}

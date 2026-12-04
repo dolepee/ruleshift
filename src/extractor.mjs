@@ -38,11 +38,20 @@ export function parseNotice(text) {
     };
   }
   if (BORROW_CAP.test(text)) {
-    const m = text.match(NUMBER);
-    if (!m) return { ok: false, reason: 'NO_VALUE', sourceQuote };
+    // A borrow-cap notice is full of decoys: memo numbers, dates. Prefer an
+    // explicit "from A to B", otherwise take the largest number stated.
+    const num = (s) => Number(s.replace(/,/g, ''));
+    const pair = text.match(/from\s+([\d,]+(?:\.\d+)?)\s+to\s+([\d,]+(?:\.\d+)?)/i);
+    const explicit = text.match(/\b(?:to|becomes|now)\s+([\d,]+(?:\.\d+)?)/i);
+    const all = [...text.matchAll(/[\d,]+(?:\.\d+)?/g)].map((m) => num(m[0]));
+    let value, old;
+    if (pair) { old = num(pair[1]); value = num(pair[2]); }
+    else if (explicit) { value = num(explicit[1]); }
+    else if (all.length) { value = Math.max(...all); }
+    if (value === undefined) return { ok: false, reason: 'NO_VALUE', sourceQuote };
     return {
       ok: true,
-      notice: { parameter: 'borrowCap', newValue: Number(m[1].replace(/,/g, '')) },
+      notice: { parameter: 'borrowCap', newValue: value, oldValue: old },
       sourceQuote,
     };
   }

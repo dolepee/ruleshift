@@ -8,7 +8,9 @@ import ganache from 'ganache';
 import { ethers } from 'ethers';
 import { extractNotice } from '../src/extractor.mjs';
 import { modelAdapter } from '../src/model.mjs';
-import { decide, REPAY } from '../src/decision.mjs';
+import { decide, REPAY, ESCALATE } from '../src/decision.mjs';
+import { preflight, handoff } from '../src/preflight.mjs';
+import { writeFileSync } from 'node:fs';
 
 const artifact = JSON.parse(readFileSync(new URL('../contracts/RuleShiftMarket.json', import.meta.url), 'utf8'));
 const LT_KEY = ethers.keccak256(ethers.toUtf8Bytes('liquidationThresholdBps'));
@@ -101,7 +103,31 @@ async function main() {
   });
   console.log('decision', JSON.stringify(decision));
 
+  if (decision.verdict === ESCALATE) {
+    const h = handoff(decision, { borrower, proposal: `${extracted.notice.parameter}=${onchain.value}`, market: MARKET ?? 'local', cap: (await market.maxRepayCap()).toString() });
+    writeFileSync(new URL(`../evidence/handoff-${Date.now()}.json`, import.meta.url), JSON.stringify(h, null, 2));
+    return console.log('no transaction: HUMAN_HANDOFF_REQUIRED', JSON.stringify(h));
+  }
   if (decision.verdict !== REPAY) return console.log('no transaction: verdict', decision.verdict, decision.reason);
+
+  // Preflight against fresh reads. A revert is not a preflight.
+  const freshPos = await market.positions(borrower);
+  const freshProp = await market.proposals(probeKey);
+  const pre = preflight({
+    decision,
+    expected: { debt: position.debt.toString(), value: proposal.value.toString(), eta: proposal.eta.toString() },
+    reads: {
+      debt: freshPos[1].toString(),
+      value: freshProp.value.toString(),
+      eta: freshProp.eta.toString(),
+      used: freshProp.used ?? freshProp[3],
+      queued: freshProp.queued ?? freshProp[2],
+      lastDebtRead: Number(await market.lastDebtRead()),
+    },
+    nowSeconds: Math.floor(Date.now() / 1000),
+    cap: { consumed: (await market.consumed(borrower, LT_KEY)).toString(), cap: (await market.maxRepayCap()).toString() },
+  });
+  if (!pre.ok) return console.log('no transaction: preflight refused', pre.reason, JSON.stringify(pre));
 
   // 4. Pay, atomically, and only what the decision authorised.
   if (target === 'testnet' && !flag('send')) return console.log('dry run: would pay', decision.minRepay);

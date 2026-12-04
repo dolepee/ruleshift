@@ -1,0 +1,52 @@
+// Preflight: the last check before any money moves. A revert is not a preflight;
+// it is a failure that has already cost gas. These checks run against fresh reads
+// and must all pass before the payment is signed.
+
+export function preflight(input) {
+  const { decision, expected, reads, nowSeconds, cap } = input;
+  const fail = (reason, extra = {}) => ({ ok: false, reason, ...extra });
+
+  if (decision?.verdict !== 'REPAY') return fail('NOT_A_REPAY_DECISION', { verdict: decision?.verdict });
+
+  // The loan must be the one the decision was made about.
+  if (reads.debt !== expected.debt) {
+    return fail('POSITION_CHANGED', { expected: expected.debt, got: reads.debt });
+  }
+
+  // The queue must still be the same proposal: same value, same moment, unused.
+  if (reads.value !== expected.value) return fail('QUEUE_VALUE_CHANGED', { expected: expected.value, got: reads.value });
+  if (reads.eta !== expected.eta) return fail('QUEUE_ETA_CHANGED', { expected: expected.eta, got: reads.eta });
+  if (reads.used) return fail('PROPOSAL_ALREADY_USED');
+  if (!reads.queued) return fail('PROPOSAL_NOT_QUEUED');
+
+  // The debt snapshot must be recent; an owner refresh is the only way to age it.
+  const age = Number(nowSeconds) - Number(reads.lastDebtRead);
+  if (reads.lastDebtRead === 0 || age > 900) return fail('STALE_DEBT', { ageSeconds: age });
+
+  // The cap is cumulative per borrower and proposal.
+  const total = BigInt(cap.consumed) + BigInt(decision.minRepay);
+  if (total > BigInt(cap.cap)) return fail('WOULD_EXCEED_CAP', { total: total.toString(), cap: String(cap.cap) });
+
+  // The payment must be the authorised amount, not a rounded one.
+  if (BigInt(decision.minRepay) === 0n) return fail('ZERO_PAYMENT');
+
+  return { ok: true, amount: String(decision.minRepay) };
+}
+
+/** An over-cap decision is a human handoff, not an approval flow. Write down
+ * exactly what a person must decide, and send nothing. */
+export function handoff(decision, context) {
+  return {
+    kind: 'HUMAN_HANDOFF_REQUIRED',
+    reason: decision.reason,
+    requiredAmount: decision.minRepay,
+    cap: decision.cap ?? context.cap,
+    shortfall: decision.cap ? String(BigInt(decision.minRepay) - BigInt(decision.cap)) : null,
+    market: context.market,
+    borrower: context.borrower,
+    proposal: context.proposal,
+    meaning:
+      'The repayment needed to protect this loan is larger than the cap the borrower published. ' +
+      'No transaction was sent. A person must either raise the cap deliberately or accept the position.',
+  };
+}
