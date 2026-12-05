@@ -32,6 +32,8 @@ A lending market can make a healthy loan eligible for liquidation without a pric
 
 ## HCS bonus: timestamped repayment intent
 
+[Open the HCS proof on the live site](https://ruleshift.dolepee.com/#hcs-proof).
+
 In a **separate, live Hedera testnet run**, Hedera Consensus Service timestamped RuleShift's stated intent to repay **4,942,971 tinybars (0.04942971 test HBAR)** **8.4 seconds before** the successful payment. The intent names the queue transaction and the debt snapshot; a later HCS message links it to the settlement. The threshold change activated 926 seconds after the payment, 57 seconds after its ETA. The original matched-loan demonstration above is a separate run.
 
 [HCS intent · sequence 6](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/6) · [Queue transaction](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xd8a4dee2ae6579b455805bc945ca802e448598e97dc99c774a96f0a6136ad832) · [Successful repayment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e) · [Activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x1e45961ea48e9190a779a00beaada0e414633dd90ccaddc5a569d428e8c8c347) · [Linked outcome · sequence 7](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/7).
@@ -57,3 +59,7 @@ The model extracts the change from the notice. The rules check the extraction ag
 ## Evidence limits
 
 This is a purpose-built Hedera test market, not a production lending protocol. The recorded control uses an exported snapshot, not an independently verified archival read. The linked repayment is real and precedes activation; the historical receipt does not establish when the agent decided. HOLD verifies the distinct origination proposal and absence of a linked payment in the receipt, not the absence of all other transactions. The control was not liquidated. The cap is configured on the test market, not a separate allowance set by each borrower.
+
+## License
+
+RuleShift is released under the [MIT License](LICENSE). Dependencies retain their own licenses.
