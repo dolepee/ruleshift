@@ -17,7 +17,8 @@
     "fixture:rehearsal": "node scripts/make-rehearsal-fixture.mjs",
     "smoke:offline": "node scripts/offline-smoke.mjs",
     "simulate:full": "node scripts/simulate-full.mjs",
-    "verify:live": "node scripts/verify-hcs-run.mjs"
+    "verify:live": "node scripts/verify-hcs-run.mjs",
+    "watch": "node scripts/watch.mjs --once"
   },
   "repository": {
     "type": "git",
