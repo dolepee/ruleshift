@@ -1,9 +1,10 @@
 import { readMarket, parseNotice, verifyRule, percent } from './market.mjs';
+import { paintMarketStatus } from './market-strip.mjs';
 import { projectImpact } from './impact.mjs';
 const $ = id => document.getElementById(id);
 const form=$('notice-form'), input=$('notice'), submit=form.querySelector('[type=submit]');
 const mode=()=>form.elements.parser.value;
-const compact=matchMedia('(max-width:750px)');
+const compact=matchMedia('(max-width:840px)');
 const collapse=()=>{const yes=Boolean(result&&compact.matches);$('notice-input').hidden=yes;$('notice-summary').hidden=!yes;};
 let market=null, result=null, baselineEdited=false, inFlight=false, timer=0, marketRequest=0;
 const set=(id,text)=>{$(id).textContent=text};
@@ -16,11 +17,7 @@ const examples=['example-match','example-conflict','queue-sample'];
 function enableExamples(){for(const id of examples) $(id).disabled=inFlight||!currentQueue();}
 function showMarket(s){
   market=s;
-  const q=currentQueue();
-  set('market-status',s?'Hedera testnet · Read only':'Market data unavailable');
-  set('market-active',s?percent(s.active):'—');
-  set('market-queued',s?(q?percent(q.value):s.thresholdQueue.used?'Used':'None'):'—');
-  set('market-block',s?'#'+s.block:'—');
+  paintMarketStatus(s);
   if(!baselineEdited)$('baseline').value=s?String(s.active/100):'';
   enableExamples();paintImpact();
 }
@@ -42,6 +39,7 @@ function setFacts(x,s){
 function verdict({title,reason,tone='neutral',extracted=null,state=null,local=false,focus=true}){
   $('result').dataset.tone=tone;set('result-title',title);set('reason',reason);setFacts(extracted,state);
   $('use-local').hidden=!local;
+  set('verdict-pill',title.startsWith('Checking')?'Checking':tone==='match'?'Matched':tone==='conflict'?'Blocked · mismatch':tone==='unavailable'?'Unavailable':title.startsWith('Existing')?'Hold · new loans':title.startsWith('No notice')?'Idle':'Not applied');
   set('announce',title);
   if(focus)$('result-title').focus();
 }
@@ -71,11 +69,13 @@ function paintImpact(){
   const before=hasBase?c*b/(d*100):null;
   set('before',before==null?'—':healthText(before));
   set('before-note',before==null?'Enter valid assumptions':percent(b*100)+' assumed · '+lineText(before));
-  $('after-card').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=true;
-  $('queue-sample').hidden=true;$('impact').dataset.tone='neutral';
+  $('after-card').hidden=$('gauge-panel').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=true;
+  $('queue-sample').hidden=true;$('impact').dataset.tone='neutral';set('impact-pill','Waiting');
   if(!result){set('impact-title','Waiting for a verified notice');set('impact-note','A queued threshold must match before it can be applied here.');return;}
   const {kind,state}=result;
   if(kind!=='match'||!fresh(state)){
+    set('impact-pill',kind==='hold'?'No change':'Locked');
+    if(kind==='mismatch')$('impact').dataset.tone='conflict';
     set('impact-title',kind==='hold'?'Existing loan health is unchanged':'Queued impact not applied');
     set('impact-note',kind==='hold'?'A new loan rule does not affect this existing position.':kind==='mismatch'?'The notice conflicts with Hedera. You can load the queued value and verify it separately.':kind==='match'?'The verified block is now stale. Edit and verify the notice again.':'This check did not establish a pending liquidation threshold for this position.');
     $('queue-sample').hidden=kind!=='mismatch'||!currentQueue();return;
@@ -85,11 +85,18 @@ function paintImpact(){
   set('impact-title','Health after the queued rule');
   set('impact-note',state.queue.eta<=now()?'The queued rule can already take effect. This is a fixed-price example, not a repayment window.':'Fixed-price example only. No repayment is modeled or sent.');
   set('after',healthText(data.after));
-  set('after-note',percent(state.queue.value)+' queued · '+lineText(data.after));
-  $('after-card').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=false;
+  const buffer=n=>(n>=1?'+':'')+((n-1)*100).toFixed(2)+'% vs 1.00';
+  set('before-note',percent(b*100)+' assumed · '+buffer(data.before));
+  set('after-note',percent(state.queue.value)+' queued · '+buffer(data.after));
+  set('impact-pill',data.after<1?'At risk < 1.00':'Simulated');
+  set('health-delta',(data.after>=data.before?'+':'')+(data.after-data.before).toFixed(4)+' Δ health');
+  $('compare-next').href='/compare/?'+new URLSearchParams({collateral:c,debt:d,nextLtBps:state.queue.value});
+  $('after-card').hidden=$('gauge-panel').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=false;
   $('impact').dataset.tone=data.after<1?'conflict':'match';
   const min=Math.max(0,Math.min(.94,data.before,data.after)-.02),max=Math.max(1.06,data.before,data.after)+.02;
   for(const [id,n] of [['tick',1],['mark-before',data.before],['mark-after',data.after]])$(id).style.left=(5+90*(n-min)/(max-min))+'%';
+  set('scale-min',min.toFixed(2));set('scale-max',max.toFixed(2));
+  const boundary=5+90*(1-min)/(max-min);$('gauge').style.setProperty('--boundary',boundary+'%');$('scale-threshold').style.left=Math.min(74,Math.max(26,boundary))+'%';
   $('gauge').setAttribute('aria-label','Baseline '+healthText(data.before)+', after rule '+healthText(data.after)+', liquidation line 1.00');
 }
 const states={
