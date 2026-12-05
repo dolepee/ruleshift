@@ -67,7 +67,7 @@ export async function runProspective(input) {
 
   // 6. Prove the payment from its own record.
   const repayRecord = await fetchRepay(hash);
-  const repay = verifyRepayment({ record: repayRecord, contractId: context.contractId, contractEvm: context.contractEvm, borrower: context.borrower, proposal: { ...context.proposal, debt: decision.expectedDebt } });
+  const repay = verifyRepayment({ record: repayRecord, contractId: context.contractId, contractEvm: context.contractEvm, borrower: context.borrower, proposal: { ...context.proposal, debt: decision.expectedDebt }, expectedAmount: decision.amount });
   if (!repay.ok) {
     return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, failures: repay.failures, note: 'the payment hash exists; do not resend, reconcile the record instead' };
   }
@@ -92,6 +92,14 @@ export async function runProspective(input) {
     const rec = await fetchActivation();
     if (rec) {
       activation = checkActivation({ record: rec, repayAt: repay.at, contractEvm: context.contractEvm });
+      if (!activation.ok) {
+        return {
+          status: 'PAID_BUT_UNPROVEN',
+          code: activation.failures.some((f) => f.code === 'ACTIVATION_BEFORE_PAYMENT') ? ABORT.ORDER_VIOLATION : ABORT.PAID_BUT_UNPROVEN,
+          txHash: hash, failures: activation.failures,
+          note: 'the payment moved; the activation record did not satisfy its checks',
+        };
+      }
       const ok = verifyOrder({ proposalAt: context.proposalAt, intentAt: found.record.consensusTimestamp, repayAt: repayRecord.timestamp, activationAt: rec.timestamp });
       if (!ok.ok) return { status: 'PAID_BUT_UNPROVEN', code: ABORT.ORDER_VIOLATION, txHash: hash, failures: ok.failures };
     }
@@ -126,6 +134,6 @@ function compareGuards(fresh, decision, context) {
 export async function reconcile(hash, fetchRepay, context) {
   const record = await fetchRepay(hash);
   if (!record) return { status: 'STILL_UNKNOWN' };
-  const v = verifyRepayment({ record, contractId: context.contractId, contractEvm: context.contractEvm, borrower: context.borrower, proposal: { ...context.proposal, debt: context.expectedDebt } });
+  const v = verifyRepayment({ record, contractId: context.contractId, contractEvm: context.contractEvm, borrower: context.borrower, proposal: { ...context.proposal, debt: context.expectedDebt }, expectedAmount: context.expectedAmount });
   return v.ok ? { status: 'PAID_AND_PROVEN', at: record.timestamp } : { status: 'PAID_BUT_UNPROVEN', failures: v.failures };
 }

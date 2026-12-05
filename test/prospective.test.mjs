@@ -154,6 +154,37 @@ test('malformed timestamps are rejected, not sorted as zero', async () => {
   assert.equal(r.status, 'ABORTED');
 });
 
+test('an activation record that fails its checks is never VERIFIED', async () => {
+  const badActivation = { result: 'FAILED', to: context.contractEvm, timestamp: '1796393096.979205751' };
+  const r = await runProspective(base({ fetchActivation: async () => badActivation }));
+  assert.equal(r.status, 'PAID_BUT_UNPROVEN');
+  assert.ok(r.failures.some((f) => f.code === 'ACTIVATION_NOT_SUCCESS'));
+});
+
+test('an activation missing its timestamp is refused, not defaulted', async () => {
+  const r = await runProspective(base({ fetchActivation: async () => ({ result: 'SUCCESS', to: context.contractEvm }) }));
+  assert.equal(r.status, 'PAID_BUT_UNPROVEN');
+  assert.ok(r.failures.some((f) => f.code === 'ACTIVATION_FIELD_MISSING'));
+});
+
+test('an activation before the payment is an order violation', async () => {
+  const r = await runProspective(base({ fetchActivation: async () => ({ result: 'SUCCESS', to: context.contractEvm, timestamp: '1796392950.000000000' }) }));
+  assert.equal(r.status, 'PAID_BUT_UNPROVEN');
+  assert.equal(r.code, ABORT.ORDER_VIOLATION);
+});
+
+test('a record amount that differs from the intent is refused', async () => {
+  const r = await runProspective(base({ fetchRepay: async () => ({ ...repayRecord, amount: '1' }) }));
+  assert.equal(r.status, 'PAID_BUT_UNPROVEN');
+  assert.ok(r.failures.some((f) => f.code === 'AMOUNT_DIFFERS_FROM_INTENT'));
+});
+
+test('a record missing a required field names the field', async () => {
+  const r = await runProspective(base({ fetchRepay: async () => ({ ...repayRecord, calldata: { ...repayRecord.calldata, expectedEta: undefined } }) }));
+  assert.equal(r.status, 'PAID_BUT_UNPROVEN');
+  assert.ok(r.failures.some((f) => f.code === 'REPAY_FIELD_MISSING' && f.field === 'calldata.expectedEta'));
+});
+
 test('reconcile never resends and reports what the record shows', async () => {
   const paid = await reconcile('0xbad4d17b', async () => repayRecord, context);
   assert.equal(paid.status, 'PAID_AND_PROVEN');

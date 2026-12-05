@@ -30,9 +30,22 @@ export function findIntentRecord(intent, records, { topicId, payer }) {
 }
 
 /** The repayment record from the market, checked on its own terms. */
-export function verifyRepayment({ record, contractId, contractEvm, borrower, proposal }) {
+export function verifyRepayment({ record, contractId, contractEvm, borrower, proposal, expectedAmount }) {
   const failures = [];
   if (!record) return { ok: false, failures: [{ code: 'REPAY_RECORD_MISSING' }] };
+
+  // Strict presence: a record missing a field is refused, never defaulted.
+  for (const [label, value] of Object.entries({
+    result: record.result, to: record.to, timestamp: record.timestamp, amount: record.amount,
+    'calldata.borrower': record.calldata?.borrower, 'calldata.key': record.calldata?.key,
+    'calldata.expectedDebt': record.calldata?.expectedDebt, 'calldata.expectedValue': record.calldata?.expectedValue,
+    'calldata.expectedEta': record.calldata?.expectedEta, 'log.borrower': record.log?.borrower, 'log.amount': record.log?.amount,
+  })) {
+    if (value === undefined || value === null || value === '') failures.push({ code: 'REPAY_FIELD_MISSING', field: label });
+  }
+  if (expectedAmount !== undefined && String(record.amount) !== String(expectedAmount)) {
+    failures.push({ code: 'AMOUNT_DIFFERS_FROM_INTENT', record: record.amount, intent: String(expectedAmount) });
+  }
   if (record.result !== 'SUCCESS') failures.push({ code: 'REPAY_NOT_SUCCESS', got: record.result });
   if (!eq(record.to, contractEvm)) failures.push({ code: 'WRONG_MARKET_TARGET', got: record.to });
   if (record.contract_id && !eq(record.contract_id, contractId)) failures.push({ code: 'WRONG_EMITTER', got: record.contract_id });
@@ -78,6 +91,9 @@ export function verifyOutcomeRecord({ outcome, intentRecord, repayAt, records, t
 export function checkActivation({ record, repayAt, contractEvm }) {
   if (!record) return { ok: false, pending: true, failures: [{ code: 'ACTIVATION_NOT_YET' }] };
   const failures = [];
+  for (const [label, value] of Object.entries({ result: record.result, to: record.to, timestamp: record.timestamp })) {
+    if (value === undefined || value === null || value === '') failures.push({ code: 'ACTIVATION_FIELD_MISSING', field: label });
+  }
   if (record.result !== 'SUCCESS') failures.push({ code: 'ACTIVATION_NOT_SUCCESS' });
   if (!eq(record.to, contractEvm)) failures.push({ code: 'ACTIVATION_WRONG_TARGET', got: record.to });
   const at = consensusTime(record.timestamp);
