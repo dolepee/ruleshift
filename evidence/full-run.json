@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "network": "hedera-testnet",
+  "topicId": "0.0.11743470",
+  "payer": "0.0.11726086",
+  "contractId": "0.0.11729190",
+  "contractEvm": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "borrower": "0xf7B6dE58C7a08F38F46Ab445D57eb427FD634462",
+  "proposal": {
+    "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+    "value": "6690",
+    "eta": "1796472880",
+    "txHash": "0xd8a4dee2ae6579b455805bc945ca802e448598e97dc99c774a96f0a6136ad832",
+    "at": "1796471681.303122197"
+  },
+  "startedAt": "2026-12-05T12:00:00.426Z",
+  "intentSequence": "6",
+  "intentDigest": "961771c968ea6901cf6963d841ea266dbc2befd093bb35c958688dd055f258c4",
+  "intentRecordAt": "1796472001.725108449",
+  "stage": "OUTCOME_ANCHORED",
+  "updatedAt": "2026-12-05T12:00:22.292Z",
+  "repayHash": "0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e",
+  "amount": "4942971",
+  "repayAt": "1796472010.163015548",
+  "outcomeSequence": "7",
+  "outcomeDigest": "577c25f97d952087004ca39f70f3a038ec3a02ba326eacbcc1d5f603a7b3f012",
+  "outcomeAt": "1796472016.522911822",
+  "status": "PENDING_ACTIVATION"
+}

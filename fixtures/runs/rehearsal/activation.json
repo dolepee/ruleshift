@@ -1,0 +1,18 @@
+{
+  "hash": "0xa5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+  "result": "SUCCESS",
+  "to": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "contract_id": "0.0.11729190",
+  "timestamp": "1796400300.750000000",
+  "function_parameters": "0x59db6e850aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+  "logs": [
+    {
+      "contract_id": "0.0.11729190",
+      "topics": [
+        "0x1293290171c47e31c2666fed7669ce34d7b31b1fe8ccbbc2e331bfd19cd9403f",
+        "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc"
+      ],
+      "data": "0x0000000000000000000000000000000000000000000000000000000000001a90000000000000000000000000000000000000000000000000000000006b12c87c"
+    }
+  ]
+}

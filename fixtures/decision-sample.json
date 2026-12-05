@@ -1,0 +1,29 @@
+{
+  "note": "Checked-in sample input for the documented offline dry run. Not authority: the queue transaction hash must still be bound from the mirror.",
+  "decision": {
+    "verdict": "REPAY",
+    "reason": "QUEUED_THREAT_WITHIN_CAP",
+    "amount": "3380000",
+    "cap": "5000000",
+    "expectedDebt": "96620000",
+    "targetHfBps": 10200
+  },
+  "context": {
+    "network": "hedera-testnet",
+    "topicId": "0.0.999001",
+    "payer": "0.0.11726386",
+    "submitter": "0.0.11726386",
+    "market": "HBAR",
+    "contractId": "0.0.11729190",
+    "contractEvm": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+    "borrower": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+    "proposal": {
+      "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+      "value": "6800",
+      "eta": "1796393084"
+    },
+    "noticeHash": "aa11",
+    "createdAt": "2026-12-05T07:00:00Z",
+    "nonce": "sample-1"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "status": "PARTIAL",
+  "statusReason": "The anchored intent (sequence 2) has debt \"undefined\", no contractEvm and no queue binding (proposal.txHash / proposal.at). The repayment record is real and successful, but strict full prospective verification fails. This run is historical timestamping evidence only, not a full prospective proof.",
+  "fullVerification": false,
+  "at": "2026-12-05T10:35:56.240Z",
+  "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "topicId": "0.0.11743470",
+  "steps": [
+    {
+      "name": "propose",
+      "txId": "0x94d1072733aefa456899631937ac9a0fc54248c900a14f68684e730356ae4b42",
+      "feeHbar": "0.06333908"
+    },
+    {
+      "name": "set-position",
+      "txId": "0x23bad8b7e63160315762226ef41a6fdf12ce6d1fdd575b42fdac31d854c12f62",
+      "feeHbar": "0.13856164"
+    },
+    {
+      "name": "hcs-intent",
+      "txId": "0.0.11726086@1796466964.670285023",
+      "feeHbar": "0.00000000"
+    },
+    {
+      "name": "repay",
+      "txId": "0x804199da15a1ba72d70287fe510fd339d53750c256ce52fa7914ed8340d5bd0b",
+      "feeHbar": "0.16806772"
+    }
+  ],
+  "eta": "1796467256",
+  "borrower": "0xa406d06cB6c22fE0D9c5c7b549c508FEA76255FD",
+  "proposal": {
+    "value": "6800",
+    "eta": "1796467256"
+  },
+  "intentSeq": 2,
+  "intentAt": "1796466970.078828104",
+  "repayHash": "0x804199da15a1ba72d70287fe510fd339d53750c256ce52fa7914ed8340d5bd0b",
+  "repayAt": "1796466977.087045629",
+  "amount": "3380000",
+  "outcomeSeq": 5,
+  "outcomeAt": "1796467618.948304104",
+  "activationHash": "0x37352feeabac9e9380e9ddebeb3fd55206f6c5d78f4b17888f625f7b072c3093",
+  "activationAt": "1796467272.042047104",
+  "order": {
+    "ok": true,
+    "failures": []
+  },
+  "proof": true,
+  "outcomeDigest": "8520c9c7cb02d2aab7f71b18dd014aef6f717d44893d02cb4e7f841e5e26a561",
+  "verified": true,
+  "contractId": "0.0.11729190",
+  "payer": "0.0.11726086"
+}

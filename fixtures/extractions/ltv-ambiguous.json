@@ -1,0 +1,9 @@
+{
+  "market": "HBAR",
+  "asset": "HBAR",
+  "parameter": "LTV",
+  "oldValue": 6800,
+  "newValue": 6900,
+  "effectiveTime": null,
+  "sourcePassage": "The LTV moves from 68% to 69%"
+}
