@@ -2,11 +2,11 @@
 //
 // Two bindings are required in production:
 //   ALLOWANCE  -> Durable Object namespace (hard, shared counter)
-//   OPENAI_API_KEY (secret)  only read when ENABLE_PROVIDER === "1"
+//   BANKR_LLM_KEY (secret) and BANKR_MODEL  only read when ENABLE_PROVIDER === "1"
 //
-// The provider is disabled unless explicitly switched on, so a preview deploy
-// cannot spend anything by accident. No secret is bundled: everything comes from
-// env at request time.
+// The endpoint is pinned in provider.mjs. There is no OpenAI fallback and no
+// default model. The provider is disabled unless explicitly switched on, so a
+// preview deploy cannot spend anything by accident.
 
 import { createAnalyzeHandler } from './analyze.mjs';
 import { createModelAdapter } from './provider.mjs';
@@ -20,7 +20,12 @@ export default {
   async fetch(request, env) {
     if (new URL(request.url).pathname !== '/api/analyze') return json(404, { ok: false, code: 'NOT_FOUND', message: 'only POST /api/analyze exists' });
 
-    const providerEnabled = env.ENABLE_PROVIDER === '1' && Boolean(env.OPENAI_API_KEY);
+    const configErrors = [];
+    if (env.ENABLE_PROVIDER === '1') {
+      if (!env.BANKR_LLM_KEY) configErrors.push('BANKR_LLM_KEY');
+      if (!env.BANKR_MODEL) configErrors.push('BANKR_MODEL');
+    }
+    const providerEnabled = env.ENABLE_PROVIDER === '1' && configErrors.length === 0;
     const doId = env.ALLOWANCE.idFromName('global');
     const allowanceStub = env.ALLOWANCE.get(doId);
 
@@ -41,7 +46,7 @@ export default {
       providerEnabled,
       allowance,
       extract: providerEnabled
-        ? createModelAdapter({ apiKey: env.OPENAI_API_KEY, market: env.MARKET_NAME ?? 'HBAR', asset: env.ASSET_NAME ?? 'HBAR' })
+        ? createModelAdapter({ apiKey: env.BANKR_LLM_KEY, model: env.BANKR_MODEL, market: env.MARKET_NAME ?? 'HBAR', asset: env.ASSET_NAME ?? 'HBAR' })
         : async () => ({ ok: false, reason: 'PROVIDER_DISABLED' }),
       chain: createChainReader({
         provider: new (await import('ethers')).JsonRpcProvider(env.RPC_URL ?? 'https://testnet.hashio.io/api'),
@@ -52,7 +57,12 @@ export default {
       limits: { maxNoticeChars: Number(env.MAX_NOTICE_CHARS ?? 1600) },
     });
 
-    const body = await request.text();
+    // Cap the body while it is being read, not after it is in memory.
+    const maxBytes = Number(env.MAX_BODY_BYTES ?? 8000);
+    const declared = Number(request.headers.get('content-length') ?? '0');
+    if (declared && declared > maxBytes) return json(413, { ok: false, code: 'PAYLOAD_TOO_LARGE', message: `body exceeds ${maxBytes} bytes` });
+    const body = await readLimitedBody(request, maxBytes);
+    if (body === null) return json(413, { ok: false, code: 'PAYLOAD_TOO_LARGE', message: `body exceeds ${maxBytes} bytes` });
     const res = await handler({ method: request.method, headers: { 'content-type': request.headers.get('content-type') ?? '' }, body });
     return new Response(res.body, { status: res.status, headers: res.headers });
   },
@@ -94,6 +104,22 @@ export class AllowanceDurableObject {
 
     return json(404, { ok: false, code: 'NOT_FOUND' });
   }
+}
+
+/** Read at most maxBytes from the stream; null means the cap was exceeded. */
+export async function readLimitedBody(request, maxBytes) {
+  if (!request.body?.getReader) return request.text();
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) { await reader.cancel().catch(() => {}); return null; }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(new Uint8Array(chunks.flatMap((c) => [...c])));
 }
 
 function env_total(sql) {

@@ -74,7 +74,10 @@ export function createAnalyzeHandler({ extract, chain, allowance, limits = {}, p
     } catch (error) {
       // No release: the provider call was dispatched and may have been charged.
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-      return fail(timedOut ? 504 : 502, timedOut ? 'MODEL_TIMEOUT' : 'MODEL_ERROR', timedOut ? 'the model did not answer in time' : 'the model call failed', { reservation: reservation.id, charged: true });
+      // The reservation is counted because a request was dispatched. Whether the
+      // provider billed for it is unknown, so we say counted, not charged.
+      return fail(timedOut ? 504 : 502, timedOut ? 'MODEL_TIMEOUT' : 'MODEL_ERROR', timedOut ? 'the model did not answer in time' : 'the model call failed',
+        { reservation: { id: reservation.id, counted: true }, billing: 'UNCONFIRMED' });
     }
     if (!extracted?.ok) {
       return json(200, {
@@ -121,7 +124,7 @@ export function createAnalyzeHandler({ extract, chain, allowance, limits = {}, p
       model: { label: extracted.modelLabel ?? 'unknown', latencyMs: now() - started },
       extraction: pick(fields),
       verification,
-      decision: decideFrom(fields, verification),
+      decision: decideFrom(fields, verification, { nowSeconds: Math.floor(now() / 1000) }),
       limits: { maxNoticeChars: L.maxNoticeChars, maxBodyBytes: L.maxBodyBytes, modelTimeoutMs: L.modelTimeoutMs },
     });
   };
@@ -133,12 +136,18 @@ const pick = (f) => ({
   marketInferred: Boolean(f.marketInferred), assetInferred: Boolean(f.assetInferred),
 });
 
-function decideFrom(fields, verification) {
+function decideFrom(fields, verification, { nowSeconds = null } = {}) {
   if (verification.status !== 'VERIFIED_QUEUE_MATCH') {
     return { verdict: 'REFUSE', reason: verification.status === 'NOT_QUEUED' ? 'NO_QUEUED_CHANGE' : 'QUEUE_MISMATCH' };
   }
   if (fields.parameter === 'originationLtv') return { verdict: 'HOLD', reason: 'ORIGINATION_ONLY_CHANGE' };
   if (fields.parameter === 'borrowCap') return { verdict: 'HOLD', reason: 'PARAMETER_DOES_NOT_AFFECT_EXISTING_POSITIONS' };
-  if (fields.parameter === 'liquidationThresholdBps') return { verdict: 'REPAY_CANDIDATE', reason: 'QUEUED_THREAT_VERIFIED' };
+  if (fields.parameter === 'liquidationThresholdBps') {
+    const eta = verification.queue ? Number(verification.queue.eta) : null;
+    if (eta && nowSeconds !== null && nowSeconds >= eta) {
+      return { verdict: 'REPAY_CANDIDATE', reason: 'NO_PROACTIVE_REPAYMENT_POST_ETA', note: 'the queue is already activatable; a proactive repayment no longer precedes the change' };
+    }
+    return { verdict: 'REPAY_CANDIDATE', reason: 'QUEUED_THREAT_VERIFIED' };
+  }
   return { verdict: 'REFUSE', reason: 'UNSUPPORTED_PARAMETER' };
 }

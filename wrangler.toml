@@ -1,0 +1,28 @@
+# Isolated preview Worker for the read-only analyzer.
+# No routes: it is reachable only at its workers.dev preview hostname, never on
+# ruleshift.dolepee.com. The provider is off unless ENABLE_PROVIDER is set to "1"
+# by hand, and the key is a secret, never a plain var.
+
+name = "ruleshift-analyze-preview"
+main = "src/api/worker.mjs"
+compatibility_date = "2026-11-01"
+
+[observability]
+enabled = false
+
+[vars]
+ENABLE_PROVIDER = "0"
+LIMIT_PER_DAY = "20"
+MAX_TOTAL_RESERVATIONS = "200"
+MAX_BODY_BYTES = "8000"
+RPC_URL = "https://testnet.hashio.io/api"
+MIRROR_URL = "https://testnet.mirrornode.hedera.com"
+MARKET_ADDRESS = "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d"
+
+[[durable_objects.bindings]]
+name = "ALLOWANCE"
+class_name = "AllowanceDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AllowanceDurableObject"]

@@ -1,18 +1,21 @@
-// OpenAI-compatible extraction adapter. Returns already-validated fields, so the
-// handler never has to trust raw model output. No key is ever logged or returned.
+// Bankr extraction adapter. The endpoint and the model are pinned here, not
+// chosen by a caller or by a provider default. There is no OpenAI fallback: if
+// the Bankr key or model is absent, the adapter refuses to be created.
 
 import { validateExtraction } from '../schema.mjs';
 
-const DEFAULT_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
-const DEFAULT_MODEL = process.env.MODEL_NAME ?? 'gpt-5.4-mini';
+export const BANKR_ENDPOINT = 'https://llm.bankr.bot/v1/chat/completions';
 
 const PROMPT = (notice) => `Extract exactly one governance change from this notice as JSON with keys market, asset, parameter, oldValue, newValue, effectiveTime, sourcePassage. sourcePassage must be copied verbatim from the notice. Reply with JSON only.\n\nNOTICE:\n${notice}`;
 
-export function createModelAdapter({ apiKey, endpoint = process.env.MODEL_ENDPOINT ?? DEFAULT_ENDPOINT, model = DEFAULT_MODEL, fetchImpl = fetch, market = 'HBAR', asset = 'HBAR' } = {}) {
-  if (!apiKey) throw new Error('a model key is required to create the adapter');
+export class ProviderConfigError extends Error {}
+
+export function createModelAdapter({ apiKey, model, fetchImpl = fetch, market = 'HBAR', asset = 'HBAR' } = {}) {
+  if (!apiKey) throw new ProviderConfigError('BANKR_LLM_KEY is required');
+  if (!model) throw new ProviderConfigError('BANKR_MODEL is required; there is no default model');
   return async function extract(notice, signal) {
     const started = Date.now();
-    const res = await fetchImpl(endpoint, {
+    const res = await fetchImpl(BANKR_ENDPOINT, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
@@ -31,9 +34,9 @@ export function createModelAdapter({ apiKey, endpoint = process.env.MODEL_ENDPOI
     const body = await res.json();
     const text = body?.choices?.[0]?.message?.content ?? '';
     let proposed;
-    try { proposed = JSON.parse(text); } catch { return { ok: false, reason: 'MODEL_OUTPUT_NOT_JSON', modelLabel: body?.model ?? model, latencyMs: Date.now() - started }; }
+    try { proposed = JSON.parse(text); } catch { return { ok: false, reason: 'MODEL_OUTPUT_NOT_JSON', modelLabel: model, latencyMs: Date.now() - started }; }
     const checked = validateExtraction(proposed, notice, { market, asset });
-    if (!checked.ok) return { ok: false, reason: checked.reason, modelLabel: body?.model ?? model, latencyMs: Date.now() - started };
-    return { ok: true, fields: checked.fields, modelLabel: body?.model ?? model, latencyMs: Date.now() - started };
+    if (!checked.ok) return { ok: false, reason: checked.reason, modelLabel: model, latencyMs: Date.now() - started };
+    return { ok: true, fields: checked.fields, modelLabel: model, latencyMs: Date.now() - started };
   };
 }

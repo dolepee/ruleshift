@@ -43,7 +43,8 @@ test('a dispatched call never releases its reservation', async () => {
   }))(req({ notice: 'x' }));
   assert.equal(res.status, 504);
   assert.equal(released, 0, 'a charged attempt must not be refunded');
-  assert.equal(bodyOf(res).charged, true);
+  assert.deepEqual(bodyOf(res).reservation, { id: 'r', counted: true });
+  assert.equal(bodyOf(res).billing, 'UNCONFIRMED', 'no billing evidence means no charged claim');
 });
 
 test('schema refusal after dispatch still spends the reservation', async () => {

@@ -3,6 +3,14 @@
 
 import { ethers } from 'ethers';
 
+/** Accepts seconds or an ISO timestamp; returns seconds or null. */
+export function parseEffectiveTime(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (/^\d+$/.test(String(value))) return Number(value);
+  const ms = Date.parse(String(value));
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
 export const PARAMETER_KEYS = {
   liquidationThresholdBps: 'liquidationThresholdBps',
   originationLtv: 'originationLtv',
@@ -42,8 +50,12 @@ export function createChainReader({ provider, market, abi, mirror = 'https://tes
       const eta = String(p.eta);
 
       if (used) return { status: 'REFUSED', reason: 'QUEUE_USED', block: block.number, blockTimestamp: block.timestamp?.from ?? null };
-      if (memoEffectiveTime !== null && memoEffectiveTime !== undefined && Number(memoEffectiveTime) !== Number(eta)) {
-        return { status: 'REFUSED', reason: 'ETA_MISMATCH', memoEffectiveTime: String(memoEffectiveTime), queueEta: eta, block: block.number };
+      const memoEta = parseEffectiveTime(memoEffectiveTime);
+      if (memoEffectiveTime !== null && memoEffectiveTime !== undefined && memoEta === null) {
+        return { status: 'REFUSED', reason: 'ETA_UNPARSEABLE', memoEffectiveTime: String(memoEffectiveTime), block: block.number };
+      }
+      if (memoEta !== null && memoEta !== Number(eta)) {
+        return { status: 'REFUSED', reason: 'ETA_MISMATCH', memoEffectiveTime: String(memoEta), queueEta: eta, block: block.number };
       }
 
       return {
