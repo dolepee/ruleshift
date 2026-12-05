@@ -319,3 +319,12 @@ button,.rs-top a,.prooflinks a{transition:border-color 150ms cubic-bezier(.23,1,
   .rs-summary{font-size:.64rem;gap:5px}
   .rs-summary button{white-space:nowrap}
 }
+
+/* Keep the recorded run distinct from the live notice form. */
+.rs-run-preview{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 24px;margin:0 0 16px;padding:12px 15px;border:1px solid var(--rs-border-strong);border-inline-start:3px solid var(--rs-gold);border-radius:6px;background:var(--rs-elevated)}
+.rs-run-preview>div{flex:1 1 30rem;min-width:0}
+.rs-run-preview .rs-kicker{margin:0 0 3px;color:var(--rs-gold)}
+.rs-run-preview h2{margin:0 0 4px;font-size:1rem}
+.rs-run-preview p:not(.rs-kicker){margin:0;font-size:.84rem;line-height:1.5;color:var(--rs-ink-2)}
+.rs-run-preview strong{color:var(--rs-ink)}
+.rs-run-preview a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:.84rem;font-weight:600}

@@ -4,12 +4,18 @@
 <main class="rs-shell" id="main">
 <div class="rs-pagehead"><p class="rs-kicker">GOVERNANCE / NOTICE CHECK</p><h1>Check a governance notice</h1>
 <p class="rs-lead">Verify a rule on Hedera before using it to model loan risk.</p></div>
+<aside class="rs-run-preview" aria-labelledby="run-preview-title">
+<div><p class="rs-kicker">RECORDED EXAMPLE · SEPARATE HEDERA TESTNET MARKET</p>
+<h2 id="run-preview-title">A rule cut from 72% to 68%</h2>
+<p>The agent logged its decision, then repaid <strong>0.0338 test HBAR</strong> before the cut took effect. The protected loan stayed above the liquidation line at <strong>1.0200</strong>. The untouched loan fell below it at <strong>0.9855</strong>.</p></div>
+<a href="/evidence/#combined-title">View decision, payment and balances <span aria-hidden="true">→</span></a>
+</aside>
 <div class="rs-desk rs-risk-sheet" id="desk">
 <div class="rs-col rs-intake-sheet"><form class="rs-card rs-intake" id="notice-form" aria-label="Notice intake">
-<div id="notice-input"><div class="rs-row"><label for="notice">Public notice</label><div class="rs-examples"><button type="button" id="example-match" class="rs-chip-btn" disabled>Queue sample</button><button type="button" id="example-conflict" class="rs-chip-btn" disabled>Conflict sample</button></div></div>
+<div id="notice-input"><div class="rs-row"><label for="notice">Public notice</label><div class="rs-examples"><button type="button" id="example-conflict" class="rs-chip-btn" disabled>Conflict sample</button></div></div>
 <textarea id="notice" rows="3" maxlength="1600" required placeholder="Paste the text of the rule change…"></textarea>
 <fieldset><legend class="rs-sr">Extraction method</legend><div class="rs-seg"><label><input type="radio" name="parser" value="ai"> AI extraction</label><label><input type="radio" name="parser" value="local" checked> Browser rules</label></div></fieldset>
-<button class="rs-primary" type="submit" disabled>Verify notice against Hedera</button><p class="rs-small" id="privacy">Browser rules run on your device. Try a sample without using AI.</p></div>
+<button class="rs-primary" type="submit" disabled>Verify notice against Hedera</button><p class="rs-small" id="privacy">Browser rules run on your device. The conflict sample checks the live market below without using AI.</p></div>
 <div class="rs-row rs-summary" id="notice-summary" hidden><span id="summary-text"></span><button type="button" id="edit">Edit notice</button></div>
 </form><section class="rs-card rs-loan" id="loan" aria-labelledby="loan-title">
 <p class="rs-kicker">SIMULATION INPUTS</p><h2 id="loan-title">Position assumptions</h2><div class="rs-fields">
@@ -32,5 +38,4 @@
 </section></div>
 </div>
 <p id="announce" class="rs-sr" role="status"></p>
-<aside class="rs-proof rs-proof-feature" aria-label="Historical testnet proof"><div><p class="rs-kicker">RECORDED HEDERA TESTNET RUN · SEPARATE MARKET</p><p>Same price, one rule cut: <strong>1.0200 protected</strong> vs. <strong>0.9855 untouched</strong>.</p></div><a href="/evidence/#combined-title">Inspect the matched loan receipts →</a></aside>
 </main><footer class="rs-shell rs-footer"><span>RuleShift · <a data-release-source href="https://github.com/dolepee/ruleshift/tree/website/borrower-flow">Source branch</a></span><span>Hedera testnet · No wallet connection, signatures, or payments</span></footer></body></html>

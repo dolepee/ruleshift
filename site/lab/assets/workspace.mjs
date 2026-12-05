@@ -14,7 +14,7 @@ const now=()=>Math.floor(Date.now()/1000);
 const fresh=isFreshMarket;
 const sample=(from,to)=>'For the RuleShift HBAR market, the liquidation threshold for existing loans is changing from '+percent(from)+' to '+percent(to)+'.';
 const currentQueue=()=>fresh(market)&&market.thresholdQueue.queued&&!market.thresholdQueue.used ? market.thresholdQueue : null;
-const examples=['example-match','example-conflict','queue-sample'];
+const examples=['example-conflict','queue-sample'];
 function enableExamples(){for(const id of examples) $(id).disabled=inFlight||!currentQueue();}
 function showMarket(s){
   market=s;
@@ -58,9 +58,8 @@ function reset(){
 }
 function putSample(conflict){
   const q=currentQueue();if(!q)return;
-  const v=Number(q.value);reset();form.elements.parser.value='local';set('privacy','Sample uses free browser rules. Only the market is read remotely.');input.value=sample(market.active,conflict?(v>100? v-100:v+100):v);input.focus();
+  const v=Number(q.value);reset();form.elements.parser.value='local';set('privacy',conflict?'Conflict sample uses free browser rules. Only the live market is read remotely.':'Loaded the current queued value for a separate live check. This is not the recorded 72% to 68% cut.');input.value=sample(market.active,conflict?(v>100? v-100:v+100):v);input.focus();
 }
-$('example-match').addEventListener('click',()=>putSample(false));
 $('example-conflict').addEventListener('click',()=>putSample(true));
 $('queue-sample').addEventListener('click',()=>putSample(false));
 $('edit').addEventListener('click',()=>{reset();input.focus();});
@@ -87,7 +86,7 @@ function paintImpact(){
     set('after-note',fresh(state)&&kind==='hold'?'Existing loans unaffected':'Simulation locked');
     if(kind==='mismatch'||kind==='starting-mismatch')$('impact').dataset.tone='conflict';
     set('impact-title',fresh(state)&&kind==='hold'?'Existing loan health is unchanged':'Simulation locked');
-    set('impact-note',!fresh(state)?'This block is stale. Recheck Hedera to update the result without using AI.':kind==='hold'?'A new loan rule does not affect this existing position.':kind==='mismatch'?'The notice conflicts with Hedera. You can load the queued value and verify it separately.':kind==='starting-mismatch'?'The starting threshold differs from the pinned market. Load the queued example or edit the notice.':'This check did not establish a pending liquidation threshold for this position.');
+    set('impact-note',!fresh(state)?'This block is stale. Recheck Hedera to update the result without using AI.':kind==='hold'?'A new loan rule does not affect this existing position.':kind==='mismatch'?'The notice conflicts with Hedera. You can load the queued value and verify it separately.':kind==='starting-mismatch'?'The starting threshold differs from the pinned market. Load Hedera’s current queued value or edit the notice.':'This check did not establish a pending liquidation threshold for this position.');
     $('queue-sample').hidden=!['mismatch','starting-mismatch'].includes(kind)||!currentQueue();return;
   }
   const data=projectImpact(c,d,b,Number(state.queue.value));
