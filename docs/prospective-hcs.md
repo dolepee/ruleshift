@@ -1,11 +1,48 @@
 # Prospective HCS intent and linked outcome
 
-Status: offline implementation and deterministic tests. One live testnet run on
-2026-12-05 is **PARTIAL** — a real repayment with historical timestamping value,
-not a full prospective proof. See [the live run](#live-run-2026-12-05--partial)
-and keep it separate from the original matched proof when citing evidence.
+Status: offline implementation, deterministic tests, and **two** live testnet runs
+on 2026-12-05 — the second is **VERIFIED**, the first remains **PARTIAL**. Keep the
+verified run separate from the original matched proof when citing evidence.
 
-## Live run, 2026-12-05 — PARTIAL
+## Live run 2, 2026-12-05 — VERIFIED
+
+Topic `0.0.11743470`, market `0.0.11729190`, payer `0.0.11726086`.
+
+| Step | Record | Consensus time |
+| --- | --- | --- |
+| Queue (propose 6800 → 6690) | `0xd8a4dee2ae6579b455805bc945ca802e448598e97dc99c774a96f0a6136ad832` | `1796471681.303122197` |
+| Intent | sequence **6**, digest `961771c9…258c4` | `1796472001.725108449` |
+| Repayment 4,942,971 tinybar | `0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e` | `1796472010.163015548` |
+| Outcome | sequence **7**, digest `577c25f9…f012` | `1796472016.522911822` |
+| Activation | `0x1e45961ea48e9190a779a00beaada0e414633dd90ccaddc5a569d428e8c8c347` | `1796472936.564937942` |
+
+Borrower `0xf7B6dE58C7a08F38F46Ab445D57eb427FD634462`, debt 1.00000000 →
+0.95057029, cap 5,000,000 with 4,942,971 consumed, ETA `1796472880`. Order is
+strict: queue → intent → repayment → outcome → activation, activation after the
+ETA. The intent carries the debt snapshot, the market address and the queue
+transaction hash, so each claim is checked against a record rather than a
+constant.
+
+```
+node scripts/resume-proof.mjs --run evidence/full-run.json   # VERIFIED, exit 0
+```
+
+That command reads only; it has no key and cannot send.
+
+## Refusal legs, live on 2026-12-05
+
+Two real runs against the same topic and market, both refused before any write:
+
+| Case | Queue | Result | Topic messages | Payments |
+| --- | --- | --- | --- | --- |
+| HOLD — proposal raises the threshold 6690 → 6900 | `0x328367ce…20354a` | `REFUSED: nothing to send: verdict HOLD` | 7 before, 7 after | none |
+| REFUSE — notice says only "LTV" | same | `REFUSED: extraction refused: AMBIGUOUS_LTV` | 7 before, 7 after | none |
+
+The topic sequence count is the evidence: a refusal writes neither an intent nor an
+outcome, and no repayment transaction exists for either attempt. This is the
+behaviour the suite asserts in-process; here it is observed on the network.
+
+## Live run 1, 2026-12-05 — PARTIAL (superseded)
 
 A single testnet run reached topic `0.0.11743470`: intent at sequence 2, outcome at
 sequence 5, a successful repayment of 3,380,000 tinybars (0.0338 HBAR) at
