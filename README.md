@@ -24,6 +24,8 @@ In two further live attempts, a setup proposal that raised the threshold led to 
 
 ## Judge walkthrough
 
+Open the [public evidence page](https://ruleshift.dolepee.com/evidence/) to verify both runs in a browser without a wallet or model key. Then use the [live notice checker](https://ruleshift.dolepee.com/analyze/) for supported notices; it uses deterministic browser rules, not a fresh model call.
+
 1. `npm install` then `npm test`. Everything runs locally: 187 tests, no keys, no network, no testnet spend, no model call — tests use a fixture-backed adapter.
 2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local --fixture-model fixtures/extractions/threshold-68.json` — keyless full pass: recorded extraction, rules, queue read, decision, payment on an in-process chain. Drop `--fixture-model` to call a real model instead, which needs a model key.
 3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json --fixture-model fixtures/extractions/origination-60.json` — the no-payment case, keyless.
@@ -53,6 +55,11 @@ node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR l
 ```
 
 The first command installs dependencies. The tests and fixture-backed agent examples use a local in-process chain without model calls or network writes. The receipt command reads the public Hedera mirror and does not modify files unless given `--write`. Expect `VERIFIED_PARTIAL` for REPAY and `VERIFIED_PROPOSAL` for HOLD, as defined in [receipt verification](evidence/receipts/README.md).
+
+## Governance watcher and spending limit
+
+- `npm run watch:demo` shows an offline two-pass example with an older event and a new event. `node scripts/watch.mjs --poll --interval 10 --max-polls 2` reads actual Hedera testnet history without a wallet or chain writes. The live smoke found historical events; no new proposal arrived during it. The watcher observes events, not payments.
+- When the required amount exceeds the verified remaining cap, the agent escalates without sending a transaction. The handoff lists the configured cap, the amount still available, the exact shortfall, and the projected health if the available amount were used. That projection is not execution or approval.
 
 ## How the decision works
 

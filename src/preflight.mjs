@@ -63,8 +63,10 @@ export function handoff(decision, context) {
     borrower: context.borrower,
     proposal: context.proposal,
     meaning:
-      'The repayment needed to protect this loan is larger than the cap configured on this test market deployment. ' +
-      'That cap belongs to the deployment, not to the borrower, and no transaction was sent. ' +
-      'A person must either raise it deliberately or accept the position.',
+      (advisory?.capBasis === 'REMAINING_CAP'
+        ? 'The required repayment exceeds the verified remaining cap. '
+        : 'The required repayment exceeds the configured cap. ') +
+      'The cap belongs to this test-market deployment, not to the borrower; no transaction was sent. ' +
+      'This handoff asks for human review. It does not change the cap or approve a payment.',
   };
 }
