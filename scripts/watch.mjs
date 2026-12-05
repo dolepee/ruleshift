@@ -17,6 +17,9 @@ const market = arg('market', '0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d');
 const statePath = arg('state', 'evidence/watch-state.json');
 const limit = Number(arg('limit', '100'));
 const since = arg('since');
+const poll = process.argv.includes('--poll');
+const intervalMs = Number(arg('interval', '10')) * 1000;
+const maxPolls = Number(arg('max-polls', '6'));
 
 if (!/testnet/i.test(new URL(MIRROR).hostname)) {
   console.error(JSON.stringify({ status: 'REFUSED', reason: `mirror is not testnet: ${MIRROR}` }));
@@ -26,6 +29,23 @@ if (!/testnet/i.test(new URL(MIRROR).hostname)) {
 const art = JSON.parse(readFileSync(new URL('../contracts/RuleShiftMarket.json', import.meta.url), 'utf8'));
 const iface = new ethers.Interface(art.abi);
 const provider = new ethers.JsonRpcProvider(RPC);
+
+// The RPC must be Hedera testnet and the address must be this contract.
+const network = await provider.getNetwork();
+if (Number(network.chainId) !== 296) {
+  console.error(JSON.stringify({ status: 'REFUSED', reason: `RPC chain ${network.chainId} is not Hedera testnet (296)` }));
+  process.exit(2);
+}
+const accountRes = await fetch(`${MIRROR}/api/v1/accounts/${market}`);
+if (!accountRes.ok) {
+  console.error(JSON.stringify({ status: 'REFUSED', reason: `market ${market} is not readable on the mirror` }));
+  process.exit(2);
+}
+const mirrored = (await accountRes.json()).account;
+if (String(mirrored) !== String(contractId)) {
+  console.error(JSON.stringify({ status: 'REFUSED', reason: `market ${market} is ${mirrored}, not ${contractId}` }));
+  process.exit(2);
+}
 const readOnlyMarket = new ethers.Contract(market, art.abi, provider);
 const stateUrl = new URL(`../${statePath}`, import.meta.url);
 
@@ -54,8 +74,16 @@ async function fetchPage({ cursor, limit: take }) {
   return { records, next: Boolean(body.links?.next) };
 }
 
-// One pinned block for the whole pass: every readback sees the same state.
+// One pinned block for the whole pass: every readback sees the same state. The
+// mirror gives that block's consensus time, so an event mined after the pin is
+// never compared against older state.
 const pinned = await provider.getBlockNumber();
+const blockRes = await fetch(`${MIRROR}/api/v1/blocks/${pinned}`);
+if (!blockRes.ok) {
+  console.error(JSON.stringify({ status: 'READ_FAILED', reason: `block ${pinned} is not readable`, stateUnchanged: true }));
+  process.exit(1);
+}
+const pinnedAt = (await blockRes.json())?.timestamp?.from ?? null;
 let readError = null;
 const readLive = async (key) => {
   if (readError) throw readError;
@@ -68,19 +96,36 @@ const readLive = async (key) => {
   }
 };
 
-const state = loadState();
-try {
-  const result = await observeOnce({ state, contractId, iface, fetchPage, readLive, limit });
-  for (const event of result.events) console.log(JSON.stringify(event));
-  writeFileSync(stateUrl, `${JSON.stringify(result.state, null, 2)}\n`);
-  console.log(JSON.stringify({
-    status: 'OK', contractId, pinnedBlock: pinned, pages: result.pages,
-    reported: result.events.length,
-    historical: result.events.filter((e) => e.label === 'HISTORICAL_CATCHUP').length,
-    observedNew: result.events.filter((e) => e.label === 'OBSERVED_NEW').length,
-    cursor: result.state.cursor,
-  }));
-} catch (error) {
-  console.error(JSON.stringify({ status: 'READ_FAILED', reason: String(error.message ?? error), stateUnchanged: true }));
-  process.exit(1);
+let state = loadState();
+let reported = 0;
+let historical = 0;
+let observedNew = 0;
+const passes = poll ? maxPolls : 1;
+for (let pass = 1; pass <= passes; pass += 1) {
+  try {
+    const result = await observeOnce({ state, contractId, iface, fetchPage, readLive, limit, pinnedAt });
+    for (const event of result.events) console.log(JSON.stringify(event));
+    state = result.state;
+    writeFileSync(stateUrl, `${JSON.stringify(state, null, 2)}\n`);
+    reported += result.events.length;
+    historical += result.events.filter((e) => e.label === 'HISTORICAL_CATCHUP').length;
+    observedNew += result.events.filter((e) => e.label === 'OBSERVED_NEW').length;
+    if (pass < passes) await new Promise((r) => setTimeout(r, intervalMs));
+  } catch (error) {
+    console.error(JSON.stringify({ status: 'READ_FAILED', reason: String(error.message ?? error), stateUnchanged: true, pass }));
+    process.exit(1);
+  }
 }
+console.log(JSON.stringify({
+  status: 'OK',
+  mode: poll ? 'POLLING' : 'ONE_SHOT',
+  passes,
+  contractId,
+  pinnedBlock: pinned,
+  pinnedAt,
+  reported,
+  historical,
+  observedNew,
+  cursor: state.cursor,
+  note: 'historical catch-up is not evidence of live monitoring',
+}));

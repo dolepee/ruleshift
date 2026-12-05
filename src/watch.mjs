@@ -5,7 +5,21 @@
 // saw. Observing an event is not a decision to pay, and a historical catch-up is
 // not evidence that anything was watched live.
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
+
+/** Hedera consensus times are "seconds.nanos"; ISO strings are not comparable to them. */
+export function consensusSeconds(value) {
+  const m = /^(\d+)(?:\.(\d{1,9}))?$/.exec(String(value ?? ''));
+  if (!m) return null;
+  return { sec: Number(m[1]), nano: Number((m[2] ?? '0').padEnd(9, '0')) };
+}
+
+export const compareConsensus = (a, b) => {
+  const x = consensusSeconds(a);
+  const y = consensusSeconds(b);
+  if (!x || !y) return null;
+  return x.sec === y.sec ? x.nano - y.nano : x.sec - y.sec;
+};
 
 export const eventId = (contractId, txHash, logIndex) => `${contractId}:${String(txHash).toLowerCase()}:${logIndex}`;
 
@@ -14,8 +28,12 @@ const decimal = (v) => (v === undefined || v === null ? null : String(v));
 /** Decode the Proposed/Activated logs in one mirror record. Never throws on shape. */
 export function decodeRecord(raw, iface, { contractId }) {
   const out = [];
+  if (raw?.result && raw.result !== 'SUCCESS') return out;
+  if (raw?.contract_id && String(raw.contract_id) !== String(contractId)) return out;
   const logs = Array.isArray(raw?.logs) ? raw.logs : [];
-  logs.forEach((log, index) => {
+  logs.forEach((log, position) => {
+    if (log?.contract_id && String(log.contract_id) !== String(contractId)) return;
+    const index = Number.isInteger(log?.index) ? log.index : position;
     let parsed = null;
     try {
       const data = String(log.data ?? '0x');
@@ -80,10 +98,12 @@ export async function observeOnce({
   iface,
   fetchPage,
   readLive,
+  pinnedAt = null,   // consensus time of the pinned block, when the caller has one
   nowSeconds = () => Math.floor(Date.now() / 1000),
   limit = 100,
 }) {
   const startedAt = state.startedAt ?? new Date(nowSeconds() * 1000).toISOString();
+  const startedAtSeconds = state.startedAtSeconds ?? Math.floor(Date.parse(startedAt) / 1000);
   const seen = { ...(state.seen ?? {}) };
   const collected = [];
   let nextCursor = state.cursor ?? null;
@@ -112,16 +132,21 @@ export async function observeOnce({
 
   const events = [];
   for (const event of ordered) {
+    const observed = compareConsensus(event.timestamp, `${startedAtSeconds}.0`);
+    const label = observed === null
+      ? 'LABEL_UNKNOWN'
+      : (observed >= 0 ? 'OBSERVED_NEW' : 'HISTORICAL_CATCHUP');
+    const newerThanPin = pinnedAt ? compareConsensus(event.timestamp, pinnedAt) : null;
+    if (newerThanPin !== null && newerThanPin > 0) {
+      events.push({ ...event, label, status: 'AWAITING_READBACK', detail: { pinnedAt } });
+      continue;
+    }
     const live = await readLive(event.key);
     const newest = newestByKey.get(event.key);
     const supersededBy = event.kind === 'PROPOSED' && newest && newest.id !== event.id ? newest.txHash : null;
     const verdict = classify(event, { live, nowSeconds: nowSeconds(), supersededBy });
-    events.push({
-      ...event,
-      label: String(event.timestamp) < String(startedAt) ? 'HISTORICAL_CATCHUP' : 'OBSERVED_NEW',
-      ...verdict,
-    });
+    events.push({ ...event, label, ...verdict });
   }
 
-  return { state: { v: STATE_VERSION, startedAt, cursor: nextCursor, seen }, events, pages };
+  return { state: { v: STATE_VERSION, startedAt, startedAtSeconds, cursor: nextCursor, seen }, events, pages };
 }

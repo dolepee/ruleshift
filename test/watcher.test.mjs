@@ -135,3 +135,57 @@ test('an event before the first observation is a historical catch-up, after it i
   assert.equal(out.events[0].label, 'HISTORICAL_CATCHUP');
   assert.equal(out.events[1].label, 'OBSERVED_NEW');
 });
+
+test('a real mirror-shaped timestamp after the start is OBSERVED_NEW, not catch-up', () => {
+  // 2026-12-05T13:50:37Z is 1796478637 in consensus seconds.
+  const event = { kind: 'PROPOSED', key: KEY, value: '6900', eta: '1796480000', id: eventId(CONTRACT, '0xaa01', 0), timestamp: '1796478700.500000000' };
+  const started = { v: STATE_VERSION, startedAt: '2026-12-05T13:50:37.000Z', startedAtSeconds: 1796478637, cursor: null, seen: {} };
+  return observeOnce({
+    state: started, contractId: CONTRACT, iface,
+    fetchPage: pager([{ records: [record({ hash: '0xaa01', timestamp: event.timestamp, logs: [proposedLog(KEY, 6900, 1796480000)] })], next: false }]),
+    readLive: async () => ({ queued: true, value: '6900', eta: '1796480000' }),
+    nowSeconds: () => 1796478701,
+  }).then((out) => {
+    assert.equal(out.events[0].label, 'OBSERVED_NEW');
+  });
+});
+
+test('the second pass labels a genuinely new event as OBSERVED_NEW', async () => {
+  const first = record({ hash: '0xbb01', timestamp: '1796478700.500000000', logs: [proposedLog(KEY, 6690, 1796480000)] });
+  const second = record({ hash: '0xbb02', timestamp: '1796478800.100000000', logs: [proposedLog(KEY, 6900, 1796481000)] });
+  let pass = 0;
+  const fetchPage = async () => { pass += 1; return { records: pass === 1 ? [first] : [second], next: false }; };
+  const readLive = async () => ({ queued: true, value: '6900', eta: '1796481000' });
+  const one = await observeOnce({ state: { v: STATE_VERSION, startedAt: '2026-12-05T13:50:37.000Z', startedAtSeconds: 1796478637, cursor: null, seen: {} }, contractId: CONTRACT, iface, fetchPage, readLive, nowSeconds: () => 1796478750 });
+  assert.equal(one.events[0].label, 'OBSERVED_NEW');
+  const two = await observeOnce({ state: one.state, contractId: CONTRACT, iface, fetchPage, readLive, nowSeconds: () => 1796478850 });
+  assert.equal(two.events.length, 1);
+  assert.equal(two.events[0].label, 'OBSERVED_NEW');
+});
+
+test('an event newer than the pinned block waits instead of reading stale state', async () => {
+  const raw = record({ hash: '0xcc01', timestamp: '1796478900.000000000', logs: [proposedLog(KEY, 6900, 1796480000)] });
+  const out = await observeOnce({
+    state: { v: STATE_VERSION, startedAt: '2026-12-05T13:50:37.000Z', startedAtSeconds: 1796478637, cursor: null, seen: {} },
+    contractId: CONTRACT, iface,
+    fetchPage: pager([{ records: [raw], next: false }]),
+    readLive: async () => ({ queued: true, value: '6900', eta: '1796480000' }),
+    pinnedAt: '1796478700.000000000',
+    nowSeconds: () => 1796478901,
+  });
+  assert.equal(out.events[0].status, 'AWAITING_READBACK');
+});
+
+test('a failed or foreign record is not decoded', () => {
+  const good = record({ hash: '0xdd01', timestamp: '1796478701.0', logs: [proposedLog(KEY, 6690, 1796480000)] });
+  assert.equal(decodeRecordSafe({ ...good, result: 'FAILED' }).length, 0);
+  assert.equal(decodeRecordSafe({ ...good, contract_id: '0.0.999' }).length, 0);
+  assert.equal(decodeRecordSafe(good).length, 1);
+});
+
+test('the log index comes from the record, so a second log in one transaction is distinct', () => {
+  const logs = [proposedLog(KEY, 6690, 1796480000), proposedLog(KEY, 6900, 1796481000)];
+  const raw = record({ hash: '0xee01', timestamp: '1796478702.0', logs });
+  const ids = decodeRecordSafe(raw).map((e) => e.id);
+  assert.equal(new Set(ids).size, 2);
+});
