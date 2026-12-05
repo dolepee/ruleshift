@@ -1,65 +1,38 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f4f5ef">
-<meta name="description" content="Check a public lending rule against the queue on RuleShift’s Hedera test market.">
-<title>Check a lending rule | RuleShift</title>
-<link rel="stylesheet" href="/lab/assets/decision.css">
-<link rel="stylesheet" href="/lab/assets/impact.css">
-<script type="module" src="/lab/assets/decision.mjs"></script>
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-<header><nav class="shell" aria-label="Product">
-<a class="brand" href="/" aria-label="RuleShift home"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18M4 13h6l3-7h7M13 6l-1 4m1-4 3 2"/></svg>RuleShift</a>
-<a href="/analyze/" aria-current="page">Check notice</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/">Replay</a>
-</nav></header>
-<main id="main" class="shell">
-<div class="pagehead"><div><p class="kicker"><span></span> HEDERA TESTNET / LENDING RISK</p><h1>Position impact</h1><p>See what a rule change does to loan health, even when the price stays still.</p></div><a class="market-link" href="/evidence/">Test market evidence <span aria-hidden="true">↗</span></a></div>
-<div class="desk">
-<section class="work" aria-label="Notice verification">
-<form id="notice-form">
-<p class="kicker desk-label">01 / NOTICE VERIFICATION</p>
-<div class="formhead"><label for="notice">Governance notice</label><span class="examples"><span>Examples:</span><button type="button" class="textbtn" id="example" aria-label="Use 68 percent example">68%</button><button type="button" class="textbtn" id="example69" aria-label="Use 69 percent example">69%</button></span></div>
-<textarea id="notice" name="notice" maxlength="1600" rows="4" required aria-describedby="input-note" placeholder="Paste the notice here…"></textarea>
-<div class="formfoot"><button type="submit" class="primary" disabled>Check notice <span aria-hidden="true">↗</span></button><a href="/check/" id="fallback">Check without AI</a></div>
-<p id="input-note">Public notices only. Text is sent to an AI model. No funds move.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f2f4ef"><title>Check a governance notice | RuleShift</title><link rel="stylesheet" href="/lab/assets/workspace.css"><script type="module" src="/lab/assets/workspace.mjs"></script></head><body class="rs-workspace">
+<a class="rs-skip" href="#main">Skip to content</a><header class="rs-top"><nav class="rs-shell" aria-label="Product"><a class="rs-brand" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17h18M4 13h6l3-7h7"/></svg>RuleShift</a><a href="/analyze/" aria-current="page">Check</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/">Replay</a></nav></header>
+<div class="rs-market"><div class="rs-shell" id="market-strip"><span id="market-status">Reading Hedera testnet…</span><span>Active <b id="market-active">—</b></span><span>Queued <b id="market-queued">—</b></span><span>Block <b id="market-block">—</b></span></div></div>
+<main class="rs-shell" id="main">
+<h1>Check a governance notice</h1>
+<p class="rs-lead">Verify a rule on Hedera before using it to model loan risk.</p>
+<div class="rs-desk" id="desk">
+<form class="rs-card rs-intake" id="notice-form">
+<div id="notice-input"><div class="rs-row"><label for="notice">Public notice</label><div class="rs-examples"><button type="button" id="example-match" disabled>Queue sample</button><button type="button" id="example-conflict" disabled>Conflict sample</button></div></div>
+<textarea id="notice" rows="3" maxlength="1600" required placeholder="Paste the text of the rule change…"></textarea>
+<fieldset><legend>Parser</legend><label><input type="radio" name="parser" value="ai" checked> AI extraction</label><label><input type="radio" name="parser" value="local"> Browser rules</label></fieldset>
+<button class="rs-primary" type="submit" disabled>Verify notice</button><p class="rs-small" id="privacy">Public notices only. AI mode sends the text to the model.</p></div>
+<div class="rs-row rs-summary" id="notice-summary" hidden><span id="summary-text"></span><button type="button" id="edit">Edit notice</button></div>
 </form>
-<section class="verdict" id="result" aria-labelledby="result-title" data-tone="neutral" hidden>
-<p class="kicker" id="result-label"></p>
-<h2 id="result-title" tabindex="-1"></h2>
-<p id="result-reason"></p>
-<div class="facts" id="facts" hidden>
-<div><h3>From your notice</h3><p id="proposal" class="figure"></p></div>
-<div><h3>On Hedera</h3><p id="chain" class="figure"></p><p id="block" class="meta"></p></div>
-<blockquote id="quote"></blockquote>
-</div>
-<p id="result-next" hidden><a href="/check/" id="recovery">Check without AI</a></p>
+<section class="rs-card rs-verdict" id="result" data-tone="neutral" aria-labelledby="result-title">
+<p class="rs-kicker">01 / LIVE VERIFICATION</p><h2 id="result-title" tabindex="-1">No notice checked</h2><p id="reason">The live market strip is independent of your notice. Submit a notice to compare them.</p>
+<div class="rs-values" id="values" hidden><div><h3>Notice claims</h3><strong id="claim">—</strong></div><div><h3>Hedera queue</h3><strong id="queue">—</strong><small id="pin"></small></div></div>
+<blockquote id="quote" hidden></blockquote>
+<button id="use-local" type="button" hidden>Switch to browser rules</button>
 </section>
-<p id="announcement" class="sr" role="status" aria-atomic="true"></p>
+<section class="rs-card rs-loan" id="loan" aria-labelledby="loan-title">
+<p class="rs-kicker">02 / SIMULATION · NO FUNDS MOVE</p><h2 id="loan-title">Example position</h2><div class="rs-fields">
+<label>Collateral value<input type="number" inputmode="decimal" id="collateral" min=".01" max="1000000" step="any" value="1.45"></label>
+<label>Debt value<input type="number" inputmode="decimal" id="debt" min=".01" max="1000000" step="any" value="1"></label>
+<label>Baseline threshold (%)<input type="number" inputmode="decimal" id="baseline" min="0" max="100" step="any" placeholder="Unavailable"></label>
+</div><p class="rs-small">Same value units, fixed price. Baseline defaults to the active threshold and can be changed.</p>
 </section>
-<section class="impact" aria-labelledby="impact-title">
-<div class="impact-head"><p class="kicker" id="impact-source">02 / RECORDED HEDERA RUN</p><h2 id="impact-title">Same price. Different outcomes.</h2><p id="impact-note">Both loans started healthy. The queued liquidation threshold changed from 72% to 68%.</p></div>
-<div id="impact-chart">
-<svg id="impact-svg" viewBox="0 0 500 208" role="img" aria-labelledby="impact-svg-title"><title id="impact-svg-title">Recorded loan health before and after the rule change</title>
-<g class="chart-grid"><path d="M44 31H477M44 69H477M44 107H477M44 145H477M44 183H477M77 15V183M442 15V183" /><text x="1" y="35">1.08</text><text x="1" y="73">1.04</text><text x="1" y="111">1.00</text><text x="1" y="149">0.96</text></g>
-<path class="chart-floor" d="M44 107H477"/><text class="chart-label" x="240" y="100" text-anchor="middle">LIQUIDATION LINE</text>
-<path class="chart-good" d="M77 66H253L442 88"/><path class="chart-bad" d="M77 66H253L442 121"/><circle class="chart-start" cx="77" cy="66" r="5"/><circle class="chart-good-dot" cx="442" cy="88" r="5"/><circle class="chart-bad-dot" cx="442" cy="121" r="5"/>
-<text class="chart-label" x="77" y="201" text-anchor="middle">BEFORE / 72%</text><text class="chart-label" x="442" y="201" text-anchor="middle">AFTER / 68%</text></svg>
-<dl class="impact-metrics"><div><dt id="metric-a-label">Untouched loan</dt><dd id="metric-a">0.9855</dd><small id="metric-a-note">Eligible for liquidation</small></div><div><dt id="metric-b-label">Protected loan</dt><dd id="metric-b">1.0200</dd><small id="metric-b-note">0.0338 test HBAR repaid</small></div></dl>
-</div>
-<div id="impact-empty" hidden><p>No projection from this notice.</p><span>RuleShift only compares a threshold after it finds an exact queued match.</span></div>
-<details id="assumptions" hidden><summary>Change example assumptions</summary><div class="assumption-fields"><label for="collateral">Collateral value<input id="collateral" type="number" inputmode="decimal" min="0.01" max="1000000" step="any" value="1.45"></label><label for="debt">Debt value<input id="debt" type="number" inputmode="decimal" min="0.01" max="1000000" step="any" value="1"></label><label for="baseline">Baseline threshold (%)<input id="baseline" type="number" inputmode="decimal" min="0" max="100" step="any" value="72"></label></div><p>Values are in the same units at a fixed price. The baseline is an assumption, not a live read.</p></details>
-<div class="impact-foot"><span id="impact-disclosure">Recorded testnet result · Not a live position</span><a href="/replay/">See the repayment <span aria-hidden="true">↗</span></a></div>
+<section class="rs-card rs-result" id="impact" aria-labelledby="impact-title" data-tone="neutral">
+<p class="rs-kicker">SIMULATED POSITION IMPACT</p><h2 id="impact-title">Waiting for a verified notice</h2><p id="impact-note">A queued threshold must match before it can be applied here.</p>
+<div class="rs-values rs-metrics"><div><h3>Baseline health</h3><strong id="before">—</strong><small id="before-note"></small></div><div id="after-card" hidden><h3>After queued rule</h3><strong id="after">—</strong><small id="after-note"></small></div></div>
+<div class="rs-gauge" id="gauge" hidden role="img"><span class="rs-tick" id="tick"></span><span class="rs-marker rs-before" id="mark-before"></span><span class="rs-marker rs-after" id="mark-after"></span></div>
+<p id="gauge-key" class="rs-small" hidden>○ Baseline · ● After rule · | 1.00 liquidation line</p>
+<div class="rs-row rs-detail"><button id="queue-sample" type="button" hidden>Load Hedera’s queued value</button><a id="compare-next" href="/compare/" hidden>Compare simulated protection options</a></div>
 </section>
 </div>
-<section class="links" aria-label="More tools">
-<a href="/compare/"><b>Compare options <span aria-hidden="true">↗</span></b><small>Simulation · No funds move</small></a>
-<a href="/evidence/"><b>Verify receipts <span aria-hidden="true">↗</span></b><small>Historical evidence · Earlier transactions</small></a>
-<a href="/replay/"><b>Replay a decision <span aria-hidden="true">↗</span></b><small>Recorded testnet repayment</small></a>
-</section>
-</main>
-<footer class="shell">RuleShift · Read only · Not a lending service</footer>
-</body></html>
+<p id="announce" class="rs-sr" role="status"></p>
+<aside class="rs-proof"><span>Historical testnet proof is separate from this check.</span><a href="/replay/">Replay the repayment</a></aside>
+</main><footer class="rs-shell rs-footer">RuleShift · Read only · Hedera testnet</footer></body></html>

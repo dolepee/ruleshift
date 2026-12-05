@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f4f4ed">
-<link rel="canonical" href="https://ruleshift.dolepee.com/replay/">
+<link rel="canonical" href="https://ruleshift-analyze-preview.qdworld001.workers.dev/replay/">
 <meta name="description" content="Explore how RuleShift protected a real Hedera testnet loan from a governance change before the price moved.">
 <title>RuleShift | Governance risk workspace</title>
 <style>
@@ -15,12 +15,9 @@
 @media(max-width:960px){.wrap{width:calc(100% - 42px)}.hero{grid-template-columns:1fr 290px}.workspace{grid-template-columns:minmax(0,1.27fr) minmax(292px,1fr)}.chartpad{padding:18px}.right{padding:20px 17px}}
 @media(max-width:720px){.wrap{width:calc(100% - 28px)}.top .wrap{min-height:54px}.brand{font-size:19px}.brand svg{width:25px;height:25px}.nav{gap:9px}.nav>a{display:none}.hero{padding:24px 0 19px;display:block}.hero h1{font-size:clamp(43px,9.3vw,67px)}.hero p{font-size:14px;margin:10px 0 0;max-width:100%}.workspace{grid-template-columns:1fr;border-radius:13px}.left{display:contents}.scenarios{grid-row:1}.right{grid-row:2;border-bottom:1px solid #1b3023;padding:17px 15px}.chartpad{grid-row:3;padding:14px 12px}.charthead h2{font-size:24px}.case{padding:8px 5px;gap:6px}.case .num{padding:4px}.case b{font-size:12px}.case small{font-size:10px}.graphbox svg{min-height:108px}.right h2{font-size:27px}.steps{margin:12px 0 9px}.decision{padding:8px 10px;margin-bottom:9px}.decision h3{font-size:16px}.right p{font-size:12px}.proof{grid-template-columns:1fr;gap:11px;padding:12px 0 15px}.detailgrid{grid-template-columns:1fr;gap:0}.prooflinks{gap:10px}.foot .wrap{flex-wrap:wrap}}
 .nav a.active{text-decoration:underline}.nav .analyze-link{display:inline-flex;background:#e1efd9;color:#18452d;padding:6px 10px;border:1px solid #cddfc6;border-radius:7px;font-weight:740}.nav .analyze-link:hover{background:#d6eacb}@media(max-width:720px){.nav .analyze-link{display:inline-flex;white-space:nowrap}.nav .chip:not(.live-chip){display:none}.nav .back-link{display:inline-flex}}.receipts{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 22px;border:1px solid var(--line);border-radius:13px;padding:18px 20px;margin-bottom:22px;background:#f3f6ec}.receipt-intro h2{font-family:Georgia,serif;font-size:clamp(23px,4vw,32px);margin:4px 0}.receipt-intro p,.receipt-note{margin:5px 0;color:var(--muted);font-size:13px}.receipts button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;color:white;background:#205139;cursor:pointer}.receipts button:disabled{opacity:.62;cursor:wait}#receiptStatus,.receipt-note{grid-column:1/-1}#receiptStatus:empty{display:none}#receiptStatus{border-top:1px solid var(--line);padding-top:9px;font-size:14px;white-space:pre-line}@media(max-width:540px){.receipts{grid-template-columns:1fr;padding:14px}.receipts button{justify-self:start}}</style>
-</head>
+<link rel="stylesheet" href="/lab/assets/workspace.css"></head>
 <body>
-<header class="top"><div class="wrap">
-<a class="brand" href="/" aria-label="RuleShift home"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l8 7V6l8 7v5M4 18h16"/></svg>RuleShift</a>
-<nav class="nav" aria-label="Product navigation"><a href="/replay/" aria-current="page">Replay</a><a class="analyze-link" href="/analyze/">Analyze a notice ↗</a><a href="/compare/">Compare options</a><a href="/evidence/">Verify receipts</a><span class="chip" id="net">Hedera testnet</span></nav>
-</div></header>
+<header class="rs-top"><nav class="rs-shell" aria-label="Product"><a class="rs-brand" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17h18M4 13h6l3-7h7"/></svg>RuleShift</a><a href="/analyze/">Check</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/" aria-current="page">Replay</a></nav></header><p id="net" class="rs-shell rs-replay-network">Hedera testnet</p>
 <main class="wrap">
 <section class="hero" aria-labelledby="hero"><div><div class="eyebrow">Borrower protection workspace</div><h1 id="hero">Same price.<br><em>Different rules.</em></h1></div><p>A lending rule can put your loan at risk even when the price stays flat. <strong>Check a governance notice before it affects your loan.</strong> Then compare protection options or verify a previous repayment. <a href="/analyze/">Have a notice to check?</a></p></section>
 <section class="workspace" id="workspace" aria-label="RuleShift borrower decision workspace">
@@ -64,7 +61,7 @@
 </section>
 <div class="details"><details><summary>How this differs from a price alert</summary><div class="detailgrid"><p>RuleShift reads a governance notice, matches it against the test market’s queue and uses deterministic rules to decide whether it may repay. The deployment sets the cap; the agent pays its own test HBAR.</p><p>The workspace replays two recorded decisions. It does not run the model or take your funds. <a href="https://governance.aave.com/t/arfc-chaos-labs-ethereum-v2-lt-reductions-04-15-2024/17369" target="_blank" rel="noopener">Background: Aave’s published threshold proposal</a>.</p></div></details></div>
 </main>
-<footer class="foot"><div class="wrap"><span>RuleShift · ETHGlobal Agentic Markets</span><span>Custom Hedera test market. Not a lending service.</span></div></footer>
+<footer class="foot"><div class="wrap"><span>RuleShift · Read only</span><span>Custom Hedera test market. Not a lending service.</span></div></footer>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -238,4 +235,3 @@ finally{rsBtn.disabled=false;}
 </script>
 </body>
 </html>
-
