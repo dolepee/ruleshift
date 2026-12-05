@@ -2,6 +2,7 @@
   "kind": "HOLD",
   "network": "hedera-testnet",
   "contract": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "contractId": "0.0.11729190",
   "notice": {
     "hash": "0e95da0e3d22c2d7df3ecf23464c8e0a31ed992d6061e3e1c5a50180e43c2ba6",
     "text": "Bonzo lowers the origination LTV for new HBAR loans to 60%."
@@ -29,10 +30,10 @@
     "amount": "0"
   },
   "observed": {
-    "blockNumber": "43949995",
-    "readAt": "2026-12-05T05:29:37.468Z"
+    "readAt": "2026-12-05T05:38:58.802Z",
+    "source": "mirror contract results"
   },
   "outcome": null,
   "v": 1,
-  "digest": "9c1a78b5997a5f089c77bca468bb924d570942e8ce1daba36ff21d9756f4c627"
+  "digest": "5ccdd634f612cec680358c030a0e3e14a3d7159b5d7a630fbbdf2c664280d9e5"
 }

@@ -2,6 +2,7 @@
   "kind": "REPAY",
   "network": "hedera-testnet",
   "contract": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "contractId": "0.0.11729190",
   "notice": {
     "hash": "3a980dde322390b8de51fb818528cf91468c9e1379afb12d3c37478ea0f9ec5d",
     "text": "Governance moves the liquidation threshold from 72% to 68% next Friday."
@@ -26,7 +27,8 @@
   "control": {
     "borrower": "0x5a044bEc9dcAb9f8194EE06cFcB3D9983D347958",
     "collateral": "144930000",
-    "debt": "100000000"
+    "debt": "100000000",
+    "provenance": "export"
   },
   "decision": {
     "verdict": "REPAY",
@@ -36,8 +38,8 @@
     "targetHfBps": 10200
   },
   "observed": {
-    "blockNumber": "43949995",
-    "readAt": "2026-12-05T05:29:37.468Z"
+    "readAt": "2026-12-05T05:38:58.802Z",
+    "source": "mirror contract results"
   },
   "outcome": {
     "txHash": "0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4",
@@ -46,5 +48,5 @@
     "hfAfter": "1020000000000000000"
   },
   "v": 1,
-  "digest": "3a62fd0e64c74bdf4e25335dbc914c9927d22b40a32ddc6abb77054b2e9c5f3e"
+  "digest": "e4b145094193f1f1a3a79865537f4f236b1143845cf728bd5be0a985d51593d9"
 }

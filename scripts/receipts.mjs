@@ -1,111 +1,109 @@
-// Build the chain evidence bundle from the published records, then verify the
-// receipts against it. Read-only: no key, no send.
+// Build receipts from the published records and verify them against Hedera
+// mirror contract results. Read-only: no key, no send.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { ethers } from 'ethers';
 import { repayReceipt, holdReceipt } from '../src/receipt.mjs';
 import { verifyReceipt, HOLD_LIMITS } from '../src/verify.mjs';
 
-const RPC = process.env.RPC_URL ?? 'https://testnet.hashio.io/api';
-const MARKET = '0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
+const MIRROR = 'https://testnet.mirrornode.hedera.com';
+const MARKET_EVM = '0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
+const MARKET_ID = '0.0.11729190';
 const art = JSON.parse(readFileSync(new URL('../contracts/RuleShiftMarket.json', import.meta.url), 'utf8'));
-const provider = new ethers.JsonRpcProvider(RPC);
 const iface = new ethers.Interface(art.abi);
-const market = new ethers.Contract(MARKET, art.abi, provider);
 const LT_KEY = ethers.id('liquidationThresholdBps');
 const ORIG_KEY = ethers.id('originationLtv');
 
 const repayExport = JSON.parse(readFileSync(new URL('../evidence/export-repay.json', import.meta.url), 'utf8'));
 const holdExport = JSON.parse(readFileSync(new URL('../evidence/export-hold.json', import.meta.url), 'utf8'));
 
-// The public RPC caps the block span, so scan in small windows around the
-// transaction being verified rather than the whole chain.
-async function scan(topic0, key, centre, span = 3000, step = 100) {
-  const out = [];
-  const from = Math.max(0, centre - span);
-  for (let start = from; start <= centre + span; start += step) {
+const PAY = repayExport.receipts.repaymentTx;
+const ACTIVATION = repayExport.receipts.activationTx;
+const PROPOSAL = '0xeee90425b5061537b49896180c59847cab02ec22541d1786e3db4053d49cc959';
+const HOLD_PROPOSAL = '0x119179b72a64797d8f2c87309326b2de1a6443d34cc98e59e12ab8ef3b7c6cec';
+
+async function record(hash) {
+  const res = await fetch(`${MIRROR}/api/v1/contracts/results/${hash}`);
+  if (!res.ok) throw new Error(`mirror ${res.status} for ${hash}`);
+  const r = await res.json();
+  const fp = r.function_parameters ? (r.function_parameters.startsWith('0x') ? r.function_parameters : '0x' + r.function_parameters) : null;
+  const calldata = fp ? iface.parseTransaction({ data: fp }) : null;
+  const events = (r.logs ?? []).map((l) => {
     try {
-      const logs = await provider.getLogs({ address: MARKET, fromBlock: start, toBlock: start + step - 1, topics: [topic0, key] });
-      out.push(...logs.map((l) => ({ ...l, parsed: iface.parseLog(l) })));
-    } catch { /* skip window */ }
-  }
-  return out;
+      const data = l.data ? (l.data.startsWith('0x') ? l.data : '0x' + l.data) : '0x';
+      return iface.parseLog({ topics: l.topics, data });
+    } catch { return null; }
+  }).filter(Boolean);
+  return { raw: r, hash, contractId: r.contract_id, timestamp: r.timestamp, amount: r.amount, calldata, events };
 }
 
-// Evidence comes from the transactions themselves: their receipts carry the
-// Proposed, Repaid and Activated events, and the calldata is decoded from the raw
-// transaction. No log scanning, so no dependence on RPC range limits.
-const setupTxHash = JSON.parse(readFileSync(new URL('../evidence/live-gate.json', import.meta.url), 'utf8')).setup.setupHash;
-const activationTxHash = repayExport.receipts.activationTx;
-const repayTxHash = repayExport.receipts.repaymentTx;
+const proposal = await record(PROPOSAL);
+const pay = await record(PAY);
+const activation = await record(ACTIVATION);
+const holdProposal = await record(HOLD_PROPOSAL);
 
-async function receiptOf(hash) {
-  const tx = await provider.getTransaction(hash);
-  const rc = await provider.getTransactionReceipt(hash);
-  const events = rc.logs.map((l) => { try { return iface.parseLog(l); } catch { return null; } }).filter(Boolean);
-  return { tx, rc, events };
-}
-
-const setup = await receiptOf(setupTxHash);
-const repayRc = await receiptOf(repayTxHash);
-const act = await receiptOf(activationTxHash);
-
-const proposedEvent = setup.events.find((e) => e.name === 'Proposed' && e.args.key.toLowerCase() === LT_KEY.toLowerCase() && String(e.args.value) === '6800');
-const activatedEvent = act.events.find((e) => e.name === 'Activated' && String(e.args.value) === '6800');
-const repaidEvent = repayRc.events.find((e) => e.name === 'Repaid');
-const decoded = iface.parseTransaction({ data: repayRc.tx.data, value: repayRc.tx.value });
-
-// HOLD: the market still holds the origination proposal, unused. That live tuple
-// is the record; a historical log scan is not available on this public RPC and
-// is named as a limitation rather than papered over.
-const origTuple = await market.proposals(ORIG_KEY);
-
-const observed = { blockNumber: String(await provider.getBlockNumber()), readAt: new Date().toISOString() };
+const proposedLog = (rec) => rec.events.find((e) => e.name === 'Proposed');
+const repaidLog = (rec) => rec.events.find((e) => e.name === 'Repaid');
+const activatedLog = (rec) => rec.events.find((e) => e.name === 'Activated');
 
 const repay = repayReceipt({
-  network: 'hedera-testnet', contract: MARKET, noticeText: repayExport.notice.source,
+  network: 'hedera-testnet', contract: MARKET_EVM, contractId: MARKET_ID,
+  noticeText: repayExport.notice.source,
   extraction: repayExport.notice.extraction,
-  queue: { proposalKey: 'liquidationThresholdBps', proposalId: LT_KEY, value: String(decoded.args[3]), eta: String(decoded.args[4]) },
+  queue: { proposalKey: 'liquidationThresholdBps', proposalId: proposedLog(proposal).args.key, value: String(proposedLog(proposal).args.value), eta: String(proposedLog(proposal).args.eta) },
   position: { borrower: repayExport.positions.protected.id, collateral: repayExport.positions.protected.collateral, debt: repayExport.positions.protected.debtBefore },
-  control: { borrower: repayExport.positions.control.id, collateral: repayExport.positions.control.collateral, debt: repayExport.positions.control.debt },
+  control: { borrower: repayExport.positions.control.id, collateral: repayExport.positions.control.collateral, debt: repayExport.positions.control.debt, provenance: 'export' },
   decision: { verdict: 'REPAY', reason: repayExport.decision.reason, amount: repayExport.decision.amount, cap: '5000000', targetHfBps: 10_200 },
-  observed,
-  outcome: { txHash: repayTxHash, amount: repayExport.decision.amount, debtAfter: repayExport.positions.protected.debtAfter, hfAfter: '1020000000000000000' },
+  observed: { readAt: new Date().toISOString(), source: 'mirror contract results' },
+  outcome: { txHash: PAY, amount: String(pay.amount), debtAfter: repayExport.positions.protected.debtAfter, hfAfter: '1020000000000000000' },
 });
 
 const repayEvidence = {
-  contract: MARKET, network: 'hedera-testnet',
-  proposed: { at: 'contract-guard', value: String(decoded.args[3]), eta: String(decoded.args[4]), txHash: null, note: 'certified by the repay guard, which reverts on any mismatch' },
-  repay: {
-    at: String(repayRc.rc.blockNumber), blockNumber: String(repayRc.rc.blockNumber), status: repayRc.rc.status === 1 ? 'success' : 'failed', to: repayRc.tx.to,
-    value: String(repayRc.tx.value),
-    calldata: {
-      borrower: decoded.args[0], key: decoded.args[1], expectedDebt: String(decoded.args[2]),
-      expectedValue: String(decoded.args[3]), expectedEta: String(decoded.args[4]),
-    },
+  contractId: MARKET_ID, network: 'hedera-testnet',
+  proposal: {
+    hash: PROPOSAL, contractId: proposal.contractId, timestamp: proposal.timestamp,
+    calldata: { key: proposal.calldata.args[0], value: String(proposal.calldata.args[1]), eta: String(proposal.calldata.args[2]) },
+    log: { key: proposedLog(proposal).args.key, value: String(proposedLog(proposal).args.value), eta: String(proposedLog(proposal).args.eta) },
   },
-  repaidLog: repaidEvent ? { borrower: repaidEvent.args.borrower, amount: String(repaidEvent.args.amount) } : null,
-  activated: activatedEvent ? { at: String(act.rc.blockNumber), value: String(activatedEvent.args.value), txHash: activationTxHash } : null,
-  control: { collateral: repayExport.positions.control.collateral, debt: repayExport.positions.control.debt },
+  repay: {
+    hash: PAY, contractId: pay.contractId, timestamp: pay.timestamp, amount: String(pay.amount),
+    calldata: {
+      borrower: pay.calldata.args[0], key: pay.calldata.args[1], expectedDebt: String(pay.calldata.args[2]),
+      expectedValue: String(pay.calldata.args[3]), expectedEta: String(pay.calldata.args[4]),
+    },
+    log: { borrower: repaidLog(pay).args.borrower, amount: String(repaidLog(pay).args.amount) },
+  },
+  activation: {
+    hash: ACTIVATION, contractId: activation.contractId, timestamp: activation.timestamp,
+    calldata: { key: activation.calldata.args[0] },
+    log: { key: activatedLog(activation).args.key, value: String(activatedLog(activation).args.value) },
+  },
+  control: { collateral: repayExport.positions.control.collateral, debt: repayExport.positions.control.debt, provenance: 'export' },
 };
 
 const hold = holdReceipt({
-  network: 'hedera-testnet', contract: MARKET, noticeText: holdExport.notice.source,
+  network: 'hedera-testnet', contract: MARKET_EVM, contractId: MARKET_ID,
+  noticeText: holdExport.notice.source,
   extraction: holdExport.notice.extraction,
-  queue: { proposalKey: 'originationLtv', proposalId: ORIG_KEY, value: String(origTuple.value), eta: String(origTuple.eta) },
+  queue: { proposalKey: 'originationLtv', proposalId: proposedLog(holdProposal).args.key, value: String(proposedLog(holdProposal).args.value), eta: String(proposedLog(holdProposal).args.eta) },
   position: { borrower: holdExport.positions.observed.id, collateral: holdExport.positions.observed.collateral, debt: holdExport.positions.observed.debtBefore },
   decision: { verdict: 'HOLD', reason: holdExport.decision.reason, amount: '0' },
-  observed,
+  observed: { readAt: new Date().toISOString(), source: 'mirror contract results' },
 });
 
 const holdEvidence = {
-  contract: MARKET, network: 'hedera-testnet',
-  proposed: { at: 'live-tuple', value: String(origTuple.value), eta: String(origTuple.eta), txHash: null, note: 'held proposal read from market state; unused' },
+  contractId: MARKET_ID, network: 'hedera-testnet',
+  proposal: {
+    hash: HOLD_PROPOSAL, contractId: holdProposal.contractId, timestamp: holdProposal.timestamp,
+    calldata: { key: holdProposal.calldata.args[0], value: String(holdProposal.calldata.args[1]), eta: String(holdProposal.calldata.args[2]) },
+    log: { key: proposedLog(holdProposal).args.key, value: String(proposedLog(holdProposal).args.value), eta: String(proposedLog(holdProposal).args.eta) },
+  },
 };
 
 mkdirSync(new URL('../evidence/receipts/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../evidence/receipts/repay.json', import.meta.url), JSON.stringify(repay, null, 2));
 writeFileSync(new URL('../evidence/receipts/hold.json', import.meta.url), JSON.stringify(hold, null, 2));
 writeFileSync(new URL('../evidence/receipts/repay-evidence.json', import.meta.url), JSON.stringify(repayEvidence, null, 2));
+writeFileSync(new URL('../evidence/receipts/hold-evidence.json', import.meta.url), JSON.stringify(holdEvidence, null, 2));
 
 const a = verifyReceipt(repay, repayEvidence);
 const b = verifyReceipt(hold, holdEvidence);

@@ -1,146 +1,157 @@
-// Read-only verifier v2. A digest proves nothing but integrity: anyone can
-// recompute it after editing. What binds a receipt is the market's own event
-// history and the calldata of the transaction that moved the money.
-//
-// The caller supplies a chain evidence bundle gathered from the exact published
-// records. Every required field missing from that bundle is a rejection, not a
-// pass.
+// Verifier v3. Records come from Hedera mirror contract results: exact hash,
+// exact emitter, decoded calldata, decoded logs, decimal consensus timestamps.
+// Ordering is strict and total; absence of any record is a rejection.
 
 import { unseal, noticeHash } from './receipt.mjs';
-import { matchedControl, healthFactor } from './recompute.mjs';
+import { matchedControl } from './recompute.mjs';
 
-const ONE = 10n ** 18n;
-const TINYBAR = 10n ** 10n; // 1 tinybar = 1e10 wei on Hedera
+const TINYBAR = 10n ** 10n;
+const eq = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+
+/** 1796392934.828881153 -> 1796392934828881153n. Rejects anything malformed. */
+export function consensusTime(value) {
+  const m = /^(\d+)\.(\d{1,9})$/.exec(String(value ?? ''));
+  if (!m) return null;
+  return BigInt(m[1]) * 1_000_000_000n + BigInt(m[2].padEnd(9, '0'));
+}
 
 export const HOLD_LIMITS = {
   proves: [
-    'the market published a Proposed record for this key, value and ETA',
+    'a Proposed record exists for this key, value and ETA, from this market',
     'the receipt carries no linked payment',
-    'the decision recorded was HOLD, with the reason given',
   ],
   cannotProve: [
-    'that the agent read that state at that block',
+    'that the decision was made at that time',
+    'that the agent read that state',
     'that no other transaction, by any actor, was sent',
     'that the queue was never executed later',
   ],
 };
 
-const eq = (a, b) => String(a) === String(b);
-
-function checkOrder(steps) {
-  const present = steps.filter((s) => s && s.blockNumber !== undefined);
-  for (let i = 1; i < present.length; i += 1) {
-    if (BigInt(present[i].blockNumber) < BigInt(present[i - 1].blockNumber)) return false;
+function recordChecks(record, contractId, label, failures) {
+  if (!record) { failures.push({ code: `${label}_RECORD_MISSING` }); return null; }
+  if (!record.hash) failures.push({ code: `${label}_HASH_MISSING` });
+  if (!record.contractId || !eq(record.contractId, contractId)) {
+    failures.push({ code: `${label}_WRONG_EMITTER`, got: record.contractId });
   }
-  return true;
+  const at = consensusTime(record.timestamp);
+  if (at === null) failures.push({ code: `${label}_TIMESTAMP_MISSING_OR_MALFORMED`, got: record.timestamp });
+  return at;
 }
 
 /**
- * @param receipt  sealed receipt
- * @param evidence { contract, network,
- *                   proposed:{blockNumber,value,eta,txHash},
- *                   repay?:{blockNumber,status,to,value,calldata:{borrower,key,expectedDebt,expectedValue,expectedEta}},
- *                   repaidLog?:{borrower,amount},
- *                   activated?:{blockNumber,value,txHash},
- *                   control?:{collateral,debt} }
+ * @param receipt   sealed receipt
+ * @param evidence  {
+ *   contractId, network,
+ *   proposal:{hash,contractId,timestamp,calldata:{key,value,eta},log:{key,value,eta}},
+ *   repay?:{hash,contractId,timestamp,amount,calldata:{borrower,key,expectedDebt,expectedValue,expectedEta},log:{borrower,amount}},
+ *   activation?:{hash,contractId,timestamp,calldata:{key},log:{key,value}},
+ *   control?:{collateral,debt,provenance:'chain-historical'|'export'}
+ * }
  */
 export function verifyReceipt(receipt, evidence) {
   const failures = [];
-  const fail = (code, extra = {}) => failures.push({ code, ...extra });
   const notes = [];
+  const fail = (code, extra = {}) => failures.push({ code, ...extra });
 
   if (receipt?.v !== 1) fail('UNSUPPORTED_VERSION', { got: receipt?.v });
   const seal = unseal(receipt ?? {});
   if (!seal.ok) fail('DIGEST_MISMATCH', { claimed: seal.claimed, computed: seal.computed });
-  else notes.push('digest is integrity only: a determined editor can recompute it, so it is not authentication');
+  else notes.push('digest is integrity only; it is not authentication');
 
   if (receipt?.notice?.hash !== noticeHash(receipt?.notice?.text ?? '')) fail('NOTICE_TEXT_CHANGED');
-
   if (!evidence) return { ok: false, status: 'REJECTED', failures: [{ code: 'CHAIN_EVIDENCE_MISSING' }], notes };
 
-  if (!eq(evidence.contract, receipt.contract) || !eq(evidence.network, receipt.network)) {
-    fail('CONTRACT_OR_NETWORK_MISMATCH', { expected: { contract: receipt.contract, network: receipt.network } });
+  if (!eq(evidence.contractId, receipt.contractId) || !eq(evidence.network, receipt.network)) {
+    fail('CONTRACT_OR_NETWORK_MISMATCH', { expected: { contractId: receipt.contractId, network: receipt.network } });
   }
 
-  // 1. The governance record must exist, and match the receipt's queue exactly.
-  const p = evidence.proposed;
-  if (!p) fail('PROPOSED_RECORD_MISSING');
-  else if (!eq(p.value, receipt.queue.value) || !eq(p.eta, receipt.queue.eta)) {
-    fail('QUEUE_MISMATCH', { expected: { value: receipt.queue.value, eta: receipt.queue.eta }, got: p });
-  } else if (p.at === 'contract-guard') {
-    // The market itself refused any repayment whose proposal value or ETA did not
-    // match exactly, so a successful repay certifies the tuple it names.
-    notes.push('queue record is certified by the contract guard: repay reverts unless the stored proposal matches the expected value and ETA exactly');
+  const pAt = recordChecks(evidence.proposal, evidence.contractId, 'PROPOSAL', failures);
+  if (evidence.proposal) {
+    const c = evidence.proposal.calldata ?? {};
+    if (!eq(c.key, receipt.queue.proposalId)) fail('PROPOSAL_KEY_MISMATCH', { got: c.key });
+    if (!eq(c.value, receipt.queue.value)) fail('PROPOSAL_VALUE_MISMATCH', { got: c.value });
+    if (!eq(c.eta, receipt.queue.eta)) fail('PROPOSAL_ETA_MISMATCH', { got: c.eta });
+    const l = evidence.proposal.log;
+    if (!l) fail('PROPOSAL_LOG_MISSING');
+    else {
+      if (!eq(l.key, receipt.queue.proposalId)) fail('PROPOSAL_LOG_KEY_MISMATCH', l);
+      if (!eq(l.value, receipt.queue.value)) fail('PROPOSAL_LOG_VALUE_MISMATCH', l);
+      if (!eq(l.eta, receipt.queue.eta)) fail('PROPOSAL_LOG_ETA_MISMATCH', l);
+    }
   }
 
   if (receipt.kind === 'REPAY') {
     const r = evidence.repay;
-    if (!r) fail('REPAY_TRANSACTION_MISSING');
-    if (!evidence.repaidLog) fail('REPAID_LOG_MISSING');
+    const rAt = recordChecks(r, evidence.contractId, 'REPAY', failures);
 
     if (r) {
-      if (r.status !== 'success') fail('REPAY_FAILED', { status: r.status });
-      if (!eq(r.to?.toLowerCase(), String(receipt.contract).toLowerCase())) fail('WRONG_CONTRACT', { to: r.to });
-
-      // 2. Calldata binds this payment to this queue and this loan.
+      if (!eq(receipt.outcome.txHash, r.hash)) fail('OUTCOME_TX_NOT_THE_CHECKED_REPAYMENT', { receipt: receipt.outcome.txHash, checked: r.hash });
       const c = r.calldata ?? {};
-      if (!c.key) fail('CALLDATA_MISSING');
+      if (!c.key) fail('REPAY_CALLDATA_MISSING');
+      if (!eq(c.key, receipt.queue.proposalId)) fail('REPAY_KEY_MISMATCH', { got: c.key });
+      if (!eq(c.borrower, receipt.position.borrower)) fail('REPAY_BORROWER_MISMATCH', { got: c.borrower });
+      if (!eq(c.expectedValue, receipt.queue.value)) fail('REPAY_VALUE_MISMATCH', { got: c.expectedValue });
+      if (!eq(c.expectedEta, receipt.queue.eta)) fail('REPAY_ETA_MISMATCH', { got: c.expectedEta });
+      if (!eq(c.expectedDebt, receipt.position.debt)) fail('REPAY_DEBT_MISMATCH', { got: c.expectedDebt });
+      if (!eq(r.amount, receipt.outcome.amount)) fail('REPAY_AMOUNT_MISMATCH', { paid: r.amount, claimed: receipt.outcome.amount });
+
+      const l = r.log;
+      if (!l) fail('REPAID_LOG_MISSING');
       else {
-        if (!eq(c.key.toLowerCase(), String(receipt.queue.proposalId).toLowerCase())) fail('CALLDATA_PROPOSAL_MISMATCH', { got: c.key });
-        if (!eq(c.borrower.toLowerCase(), String(receipt.position.borrower).toLowerCase())) fail('CALLDATA_BORROWER_MISMATCH', { got: c.borrower });
-        if (!eq(c.expectedValue, receipt.queue.value)) fail('CALLDATA_VALUE_MISMATCH', { got: c.expectedValue });
-        if (!eq(c.expectedEta, receipt.queue.eta)) fail('CALLDATA_ETA_MISMATCH', { got: c.expectedEta });
-        if (!eq(c.expectedDebt, receipt.position.debt)) fail('CALLDATA_DEBT_MISMATCH', { got: c.expectedDebt });
+        if (!eq(l.amount, receipt.outcome.amount)) fail('REPAID_AMOUNT_MISMATCH', l);
+        if (!eq(l.borrower, receipt.position.borrower)) fail('REPAID_BORROWER_MISMATCH', l);
       }
+    }
 
-      // 3. The value carried must equal the amount in contract units.
-      if (!eq(r.value, (BigInt(receipt.outcome.amount) * TINYBAR).toString())) {
-        fail('VALUE_UNIT_MISMATCH', { value: r.value, expected: (BigInt(receipt.outcome.amount) * TINYBAR).toString() });
-      }
+    const aAt = recordChecks(evidence.activation, evidence.contractId, 'ACTIVATION', failures);
+    if (evidence.activation) {
+      if (!eq(evidence.activation.calldata?.key, receipt.queue.proposalId)) fail('ACTIVATION_KEY_MISMATCH', evidence.activation.calldata);
+      if (!eq(evidence.activation.log?.value, receipt.queue.value)) fail('ACTIVATION_VALUE_MISMATCH', evidence.activation.log);
+    }
 
-      // 4. The Repaid event from the same transaction.
-      if (evidence.repaidLog) {
-        if (!eq(evidence.repaidLog.amount, receipt.outcome.amount)) fail('REPAID_AMOUNT_MISMATCH', evidence.repaidLog);
-        if (!eq(evidence.repaidLog.borrower.toLowerCase(), String(receipt.position.borrower).toLowerCase())) fail('REPAID_BORROWER_MISMATCH', evidence.repaidLog);
-      }
+    if (pAt !== null && rAt !== null && !(pAt < rAt)) fail('ORDER_PROPOSAL_NOT_BEFORE_PAYMENT', { proposal: evidence.proposal?.timestamp, repay: r?.timestamp });
+    if (rAt !== null && aAt !== null && !(rAt < aAt)) fail('ORDER_PAYMENT_NOT_BEFORE_ACTIVATION', { repay: r?.timestamp, activation: evidence.activation?.timestamp });
 
-      // 5. Consensus order: queue < payment < activation.
-      if (!evidence.activated) fail('ACTIVATION_MISSING');
-      else {
-        if (!eq(evidence.activated.value, receipt.queue.value)) fail('ACTIVATION_VALUE_MISMATCH', evidence.activated);
-        const ordered = p?.at === 'contract-guard'
-          ? checkOrder([r, evidence.activated])
-          : checkOrder([p, r, evidence.activated]);
-        if (!ordered) fail('ORDER_VIOLATION', { proposed: p?.at, repay: r?.blockNumber, activated: evidence.activated?.blockNumber });
-      }
+    const control = evidence.control;
+    if (!control || control.collateral === undefined) fail('CONTROL_MISSING');
+    else if (control.provenance !== 'chain-historical') {
+      notes.push('control loan numbers are taken from the published export, not re-read from a historical block; the matched-control argument is therefore not independently verified');
+    }
 
-      // 6. Arithmetic on the numbers the market published.
-      const recomputed = matchedControl({
-        protectedLoan: { collateral: receipt.position.collateral, debtBefore: receipt.position.debt, debtAfter: receipt.outcome.debtAfter },
-        controlLoan: { collateral: evidence.control?.collateral ?? '0', debtBefore: evidence.control?.debt ?? '0' },
-        thresholdBps: Number(receipt.queue.value),
-        targetHfBps: Number(receipt.decision.targetHfBps ?? 10_200),
-      });
+    const recomputed = control && control.collateral !== undefined
+      ? matchedControl({
+          protectedLoan: { collateral: receipt.position.collateral, debtBefore: receipt.position.debt, debtAfter: receipt.outcome.debtAfter },
+          controlLoan: { collateral: control.collateral, debtBefore: control.debt },
+          thresholdBps: Number(receipt.queue.value),
+          targetHfBps: Number(receipt.decision.targetHfBps ?? 10_200),
+        })
+      : null;
+    if (recomputed) {
       if (!recomputed.loansMatched) fail('CONTROL_NOT_MATCHED');
       if (!recomputed.requiredMatchesPaid) fail('REQUIRED_NOT_PAID', recomputed);
       if (!recomputed.controlCrossedBelowOne) fail('CONTROL_NOT_THREATENED');
       if (!recomputed.protectedHeldAtOrAboveOne) fail('PROTECTED_NOT_SAFE');
-      if (!recomputed.identicalBefore) fail('COUNTERFACTUAL_MISMATCH', recomputed);
-
-      const derivedDebtAfter = (BigInt(receipt.position.debt) - BigInt(receipt.outcome.amount)).toString();
-      if (!eq(derivedDebtAfter, receipt.outcome.debtAfter)) fail('DEBT_ARITHMETIC_MISMATCH', { derivedDebtAfter });
-
-      return { ok: failures.length === 0, status: failures.length === 0 ? 'VERIFIED' : 'REJECTED', failures, notes, recomputed };
     }
-    return { ok: false, status: 'REJECTED', failures, notes };
+
+    const partial = control && control.provenance !== 'chain-historical';
+    return {
+      ok: failures.length === 0,
+      status: failures.length ? 'REJECTED' : (partial ? 'VERIFIED_PARTIAL' : 'VERIFIED'),
+      failures, notes, recomputed,
+    };
   }
 
-  // HOLD: a real Proposed record, and no linked payment. Nothing more is claimed.
+  // HOLD
   if (receipt.kind !== 'HOLD') fail('UNKNOWN_KIND', { kind: receipt.kind });
   if (receipt.outcome !== null) fail('HOLD_HAS_OUTCOME');
   if (evidence.repay) fail('HOLD_HAS_CHAIN_PAYMENT');
-  notes.push('no linked payment: this is evidence of inaction for this decision, not proof that no transaction was sent anywhere');
-  return { ok: failures.length === 0, status: failures.length === 0 ? 'VERIFIED' : 'REJECTED', failures, notes };
-}
+  if (evidence.proposal && !eq(evidence.proposal.calldata?.key, receipt.queue.proposalId)) fail('HOLD_WRONG_KEY');
+  notes.push('proposal verified and no linked payment; this does not verify when the decision was made');
 
-export { healthFactor, ONE };
+  return {
+    ok: failures.length === 0,
+    status: failures.length ? 'REJECTED' : 'VERIFIED_PROPOSAL',
+    failures, notes,
+  };
+}

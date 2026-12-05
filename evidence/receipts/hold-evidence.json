@@ -1,0 +1,19 @@
+{
+  "contractId": "0.0.11729190",
+  "network": "hedera-testnet",
+  "proposal": {
+    "hash": "0x119179b72a64797d8f2c87309326b2de1a6443d34cc98e59e12ab8ef3b7c6cec",
+    "contractId": "0.0.11729190",
+    "timestamp": "1796392458.644157104",
+    "calldata": {
+      "key": "0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5",
+      "value": "6000",
+      "eta": "1796392857"
+    },
+    "log": {
+      "key": "0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5",
+      "value": "6000",
+      "eta": "1796392857"
+    }
+  }
+}
