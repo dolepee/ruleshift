@@ -9,15 +9,19 @@ export const PARAMETER_KEYS = {
   borrowCap: 'borrowCap',
 };
 
-export function createChainReader({ provider, market, abi, mirror = 'https://testnet.mirrornode.hedera.com', fetchImpl = fetch }) {
+export function createChainReader({ provider, market, abi, mirror = 'https://testnet.mirrornode.hedera.com', fetchImpl = fetch, maxBlockAgeSeconds = 300, chainId = 296 }) {
   const iface = new ethers.Interface(abi);
   const contract = new ethers.Contract(market, abi, provider);
 
   return {
-    async read({ parameter, value }) {
+    async read({ parameter, value, memoEffectiveTime = null }) {
       const name = PARAMETER_KEYS[parameter];
-      if (!name) throw new Error(`unsupported parameter: ${parameter}`);
+      if (!name) return { status: 'REFUSED', reason: 'UNSUPPORTED_PARAMETER' };
       const key = ethers.keccak256(ethers.toUtf8Bytes(name));
+
+      // A wrong network is refused before any state is believed.
+      const net = await provider.getNetwork();
+      if (Number(net.chainId) !== Number(chainId)) return { status: 'REFUSED', reason: 'CHAIN_NOT_TESTNET', chainId: Number(net.chainId) };
 
       // Pin the newest block the mirror can describe, so number and time agree.
       const blockRes = await fetchImpl(`${mirror}/api/v1/blocks?limit=1&order=desc`);
@@ -25,15 +29,33 @@ export function createChainReader({ provider, market, abi, mirror = 'https://tes
       const block = (await blockRes.json())?.blocks?.[0];
       if (!block?.number) throw new Error('mirror returned no block');
 
+      // A stale pin cannot certify a live queue.
+      const blockAt = Number(String(block.timestamp?.from ?? '0').split('.')[0]);
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      if (!blockAt || nowSeconds - blockAt > maxBlockAgeSeconds) {
+        return { status: 'REFUSED', reason: 'BLOCK_STALE', block: block.number, blockTimestamp: block.timestamp?.from ?? null, ageSeconds: blockAt ? nowSeconds - blockAt : null };
+      }
+
       const p = await contract.proposals(key, { blockTag: block.number });
       const queued = Boolean(p.queued);
+      const used = Boolean(p.used);
+      const eta = String(p.eta);
+
+      if (used) return { status: 'REFUSED', reason: 'QUEUE_USED', block: block.number, blockTimestamp: block.timestamp?.from ?? null };
+      if (memoEffectiveTime !== null && memoEffectiveTime !== undefined && Number(memoEffectiveTime) !== Number(eta)) {
+        return { status: 'REFUSED', reason: 'ETA_MISMATCH', memoEffectiveTime: String(memoEffectiveTime), queueEta: eta, block: block.number };
+      }
+
       return {
+        status: 'OK',
         parameter: name,
         key,
         queued,
+        used,
         value: String(p.value),
-        eta: String(p.eta),
+        eta,
         expectedValue: String(value),
+        pastEta: queued && eta !== '0' && nowSeconds >= Number(eta),
         block: block.number,
         blockTimestamp: block.timestamp?.from ?? null,
       };

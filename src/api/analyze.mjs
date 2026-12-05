@@ -9,6 +9,7 @@
 export const LIMITS = {
   maxNoticeChars: 1_600,
   maxBodyBytes: 8_000,
+  maxResponseBytes: 16_000,
   modelTimeoutMs: 8_000,
   chainTimeoutMs: 4_000,
 };
@@ -31,7 +32,7 @@ export class AllowanceExhausted extends Error {
  *          allowance: {reserve: () => Promise<{id: string} | void>, release?: (id: string) => Promise<void>},
  *          limits?: Partial<typeof LIMITS>, now?: () => number}} deps
  */
-export function createAnalyzeHandler({ extract, chain, allowance, limits = {}, now = () => Date.now() }) {
+export function createAnalyzeHandler({ extract, chain, allowance, limits = {}, providerEnabled = false, now = () => Date.now() }) {
   const L = { ...LIMITS, ...limits };
 
   return async function handler(request) {
@@ -50,26 +51,32 @@ export function createAnalyzeHandler({ extract, chain, allowance, limits = {}, n
     if (!notice) return fail(400, 'NOTICE_REQUIRED', 'notice must be a non-empty string');
     if (notice.length > L.maxNoticeChars) return fail(413, 'NOTICE_TOO_LONG', `notice exceeds ${L.maxNoticeChars} characters`);
 
-    // A durable allowance is reserved BEFORE the provider is called.
+    if (!providerEnabled) return fail(503, 'PROVIDER_DISABLED', 'the model provider is disabled on this deployment');
+
+    // A durable allowance is reserved BEFORE the provider is called, and it is
+    // never returned afterwards: once a request is dispatched it may have been
+    // charged, so releasing would inflate the quota we promised to enforce.
     let reservation = null;
     try {
       reservation = await allowance.reserve();
     } catch (error) {
-      if (error instanceof AllowanceExhausted) return fail(429, 'ALLOWANCE_EXHAUSTED', 'daily analysis allowance is exhausted', { resetAt: error.resetAt });
-      return fail(503, 'ALLOWANCE_UNAVAILABLE', 'allowance could not be reserved');
+      if (error instanceof AllowanceExhausted) {
+        return fail(429, 'ALLOWANCE_EXHAUSTED', 'the analysis allowance is exhausted', { resetAt: error.resetAt });
+      }
+      return fail(503, 'ALLOWANCE_UNAVAILABLE', 'the quota ledger is unavailable or corrupt; refusing to spend');
     }
+    if (!reservation?.id) return fail(503, 'ALLOWANCE_UNAVAILABLE', 'the quota ledger returned no reservation');
 
     const modelAbort = AbortSignal.timeout ? AbortSignal.timeout(L.modelTimeoutMs) : undefined;
     let extracted;
     try {
       extracted = await extract(notice, modelAbort);
     } catch (error) {
-      if (reservation?.id && allowance.release) await allowance.release(reservation.id).catch(() => {});
+      // No release: the provider call was dispatched and may have been charged.
       const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
-      return fail(timedOut ? 504 : 502, timedOut ? 'MODEL_TIMEOUT' : 'MODEL_ERROR', timedOut ? 'the model did not answer in time' : 'the model call failed');
+      return fail(timedOut ? 504 : 502, timedOut ? 'MODEL_TIMEOUT' : 'MODEL_ERROR', timedOut ? 'the model did not answer in time' : 'the model call failed', { reservation: reservation.id, charged: true });
     }
     if (!extracted?.ok) {
-      if (reservation?.id && allowance.release) await allowance.release(reservation.id).catch(() => {});
       return json(200, {
         ok: true, model: { label: extracted?.modelLabel ?? 'unknown', latencyMs: now() - started },
         extraction: null, verification: { status: 'NOT_ATTEMPTED' },
@@ -81,22 +88,31 @@ export function createAnalyzeHandler({ extract, chain, allowance, limits = {}, n
     let chainRead;
     const chainAbort = AbortSignal.timeout ? AbortSignal.timeout(L.chainTimeoutMs) : undefined;
     try {
-      chainRead = await chain.read({ parameter: fields.parameter, value: String(fields.newValue) }, chainAbort);
+      chainRead = await chain.read({ parameter: fields.parameter, value: String(fields.newValue), memoEffectiveTime: fields.effectiveTime ?? null }, chainAbort);
     } catch {
+      chainRead = { status: 'REFUSED', reason: 'CHAIN_UNAVAILABLE' };
+    }
+
+    // A refusal is not a verdict about the notice: it says this service cannot
+    // certify the queue right now, and nothing is called verified.
+    if (chainRead?.status !== 'OK') {
+      const reason = chainRead?.reason ?? 'CHAIN_UNAVAILABLE';
       return json(200, {
         ok: true, model: { label: extracted.modelLabel ?? 'unknown', latencyMs: now() - started },
-        extraction: pick(fields), verification: { status: 'UNAVAILABLE' },
-        decision: { verdict: 'HOLD', reason: 'CHAIN_UNAVAILABLE' },
+        extraction: pick(fields),
+        verification: { status: 'NOT_VERIFIED', reason, block: chainRead?.block ?? null, blockTimestamp: chainRead?.blockTimestamp ?? null },
+        decision: { verdict: 'HOLD', reason },
       });
     }
 
-    const queued = chainRead?.queued === true;
+    const queued = chainRead.queued === true;
     const matches = queued && String(chainRead.value) === String(fields.newValue);
     const verification = {
       status: matches ? 'VERIFIED_QUEUE_MATCH' : (queued ? 'MISMATCH' : 'NOT_QUEUED'),
-      block: chainRead?.block ?? null,
-      blockTimestamp: chainRead?.blockTimestamp ?? null,
-      queue: queued ? { key: chainRead.key, value: String(chainRead.value), eta: String(chainRead.eta) } : null,
+      block: chainRead.block ?? null,
+      blockTimestamp: chainRead.blockTimestamp ?? null,
+      pastEta: Boolean(chainRead.pastEta),
+      queue: queued ? { key: chainRead.key, value: String(chainRead.value), eta: String(chainRead.eta), used: Boolean(chainRead.used) } : null,
     };
 
     return json(200, {

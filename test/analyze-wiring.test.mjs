@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFileAllowance } from '../src/api/allowance.mjs';
@@ -52,4 +52,21 @@ test('the provider adapter validates model output and never returns a key', asyn
 test('the provider surfaces a provider error instead of inventing fields', async () => {
   const extract = createModelAdapter({ apiKey: 'sk-secret', fetchImpl: async () => ({ ok: false, status: 429 }) });
   await assert.rejects(() => extract(notice), /provider 429/);
+});
+
+test('a corrupt ledger fails closed instead of starting from zero', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'allow3-'));
+  const path = join(dir, 'allowance.json');
+  writeFileSync(path, '{"nonsense":true}');
+  const a = createFileAllowance({ path, limitPerDay: 5 });
+  await assert.rejects(() => a.reserve(), /unreadable|refusing/);
+});
+
+test('a total cap refuses even when the daily allowance is free', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'allow4-'));
+  const path = join(dir, 'allowance.json');
+  const a = createFileAllowance({ path, limitPerDay: 10, maxTotal: 2 });
+  await a.reserve();
+  await a.reserve();
+  await assert.rejects(() => a.reserve(), AllowanceExhausted);
 });
