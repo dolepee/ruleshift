@@ -11,6 +11,8 @@ If you borrow against crypto, a change in lending rules can put your loan at ris
 3. Read the outcome and its reason. The browser never asks for a wallet, signs, or makes a payment. When the testnet execution agent runs separately, fresh chain state and the market spending cap determine whether it can repay.
 4. [Verify prior repayments](https://ruleshift.dolepee.com/evidence/) independently. The repay versus top up comparison in the preview is a simulation, not a swap or a transaction.
 
+**Who signs?** The borrower does not connect a wallet to analyze a notice. In the recorded testnet repayment, RuleShift’s designated agent signed and paid from its funded testnet wallet. This release cannot connect a borrower wallet, add collateral, or route a swap.
+
 ## Proven on Hedera testnet
 
 Two identical loans at a 72% liquidation threshold, one governance cut to 68%, no price move:
