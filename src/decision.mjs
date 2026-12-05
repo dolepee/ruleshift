@@ -1,7 +1,7 @@
 // Deterministic decision engine. The language model extracts a notice; this
 // module decides. Nothing here can be talked into spending by a convincing memo.
 
-import { capShortfall } from './shortfall.mjs';
+import { capShortfall, requiredRepayTinybars } from './shortfall.mjs';
 
 export const REPAY = 'REPAY';
 export const HOLD = 'HOLD';
@@ -58,26 +58,31 @@ export function decide({ notice, onchain, position, policy }) {
   }
 
   // Minimum repayment so that health factor after the change reaches the target.
-  // HF (1e18 units) = collateral * lt * 1e18 / (debt * BPS). Solving for the debt
-  // that lands exactly on the target gives maxDebt = collateral * lt / targetHf.
-  const maxDebt = (collateral * nextLt) / targetHf;
-  const minRepay = debt > maxDebt ? debt - maxDebt : 0n;
+  // One shared calculation with the cap advisory: floor(collateral * lt / target).
+  const minRepay = requiredRepayTinybars({ collateral, debt, ltBps: nextLt, targetHfBps: targetHf });
   if (minRepay === 0n) {
     return { verdict: HOLD, reason: 'STILL_HEALTHY_AFTER_CHANGE', hfAfter: hfAfter?.toString() ?? null };
   }
 
-  if (minRepay > policy.maxRepayCap) {
+  // When a verified consumption snapshot is supplied, the gate compares against
+  // the remaining authorised amount. Without it the gross cap is all that is
+  // known, and the advisory says so rather than implying headroom.
+  const capKnown = policy.consumed !== undefined && policy.consumed !== null;
+  const available = capKnown
+    ? (BigInt(policy.maxRepayCap) > BigInt(policy.consumed) ? BigInt(policy.maxRepayCap) - BigInt(policy.consumed) : 0n)
+    : BigInt(policy.maxRepayCap);
+
+  if (minRepay > available) {
     // Advisory only: the verdict and the send path are unchanged. A human can see
     // what the cap buys, where it runs out, and that nothing is executed partially.
-    const advisory = policy.consumed !== undefined
-      ? capShortfall({
-        collateral, debt, nextLtBps: nextLt, capTinybars: policy.maxRepayCap,
-        consumedTinybars: policy.consumed, targetHfBps: targetHf,
-      })
-      : capShortfall({ collateral, debt, nextLtBps: nextLt, capTinybars: policy.maxRepayCap, targetHfBps: targetHf });
+    const advisory = capShortfall({
+      collateral, debt, nextLtBps: nextLt, capTinybars: policy.maxRepayCap,
+      consumedTinybars: capKnown ? policy.consumed : 0n, targetHfBps: targetHf,
+      basis: capKnown ? 'REMAINING_CAP' : 'GROSS_CAP',
+    });
     return {
-      verdict: ESCALATE, reason: 'ABOVE_CAP', minRepay: minRepay.toString(),
-      cap: policy.maxRepayCap.toString(), advisory,
+      verdict: ESCALATE, reason: capKnown ? 'ABOVE_REMAINING_CAP' : 'ABOVE_CAP',
+      minRepay: minRepay.toString(), cap: policy.maxRepayCap.toString(), advisory,
     };
   }
 

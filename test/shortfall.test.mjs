@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { capShortfall } from '../src/shortfall.mjs';
+import { capShortfall, requiredRepayTinybars } from '../src/shortfall.mjs';
 import { decide, REPAY, ESCALATE } from '../src/decision.mjs';
 
 const POSITION = { collateral: 144_930_000n, debt: 100_000_000n, liquidationThresholdBps: 6690n };
@@ -86,4 +86,52 @@ test('the escalate response carries the advisory without changing the verdict', 
   assert.equal(d.advisory.requiredRepayTinybars, d.minRepay);
   assert.equal(d.advisory.execution, 'NONE');
   assert.equal(d.advisory.shortfallTinybars, (BigInt(d.minRepay) - cap).toString());
+});
+
+test('the decision and the advisory share one function, not two copies', () => {
+  const cases = [[144_930_000n, 100_000_000n, 6690], [100_000_001n, 100_000_000n, 6800], [5n, 9n, 7000]];
+  for (const [C, D, lt] of cases) {
+    const shared = requiredRepayTinybars({ collateral: C, debt: D, ltBps: lt, targetHfBps: 10_200 });
+    const d = decide({
+      notice: { parameter: 'liquidationThresholdBps', newValue: lt },
+      onchain: { queued: true, parameter: 'liquidationThresholdBps', value: String(lt), eta: 0 },
+      position: { collateral: C, debt: D, liquidationThresholdBps: BigInt(lt) },
+      policy: { maxRepayCap: 10n ** 12n, targetHfBps: 10_200, nowSeconds: 1 },
+    });
+    if (d.verdict === REPAY) assert.equal(d.minRepay, shared.toString(), `${C}/${D}/${lt}`);
+  }
+});
+
+test('a verified consumed snapshot moves the gate to the remaining cap', () => {
+  const required = requiredRepayTinybars({ collateral: POSITION.collateral, debt: POSITION.debt, ltBps: 6690, targetHfBps: 10_200 });
+  const base = {
+    notice: { parameter: 'liquidationThresholdBps', newValue: 6690 },
+    onchain: { queued: true, parameter: 'liquidationThresholdBps', value: '6690', eta: 0 },
+    position: { collateral: POSITION.collateral, debt: POSITION.debt, liquidationThresholdBps: 6690n },
+  };
+  // remaining exactly equals the requirement
+  const exact = decide({ ...base, policy: { maxRepayCap: 5_000_000n, consumed: 5_000_000n - required, targetHfBps: 10_200, nowSeconds: 1 } });
+  assert.equal(exact.verdict, REPAY, JSON.stringify(exact));
+  assert.equal(exact.minRepay, required.toString());
+
+  // one tinybar less remaining escalates on the remaining cap
+  const short = decide({ ...base, policy: { maxRepayCap: 5_000_000n, consumed: 5_000_000n - required + 1n, targetHfBps: 10_200, nowSeconds: 1 } });
+  assert.equal(short.verdict, ESCALATE);
+  assert.equal(short.reason, 'ABOVE_REMAINING_CAP');
+  assert.equal(short.advisory.capBasis, 'REMAINING_CAP');
+  assert.equal(short.advisory.availableCapTinybars, (required - 1n).toString());
+  assert.equal(short.advisory.shortfallTinybars, '1');
+  assert.equal(short.advisory.execution, 'NONE');
+});
+
+test('without a snapshot the advisory says gross, not remaining', () => {
+  const d = decide({
+    notice: { parameter: 'liquidationThresholdBps', newValue: 6200 },
+    onchain: { queued: true, parameter: 'liquidationThresholdBps', value: '6200', eta: 0 },
+    position: { collateral: POSITION.collateral, debt: POSITION.debt, liquidationThresholdBps: 6200n },
+    policy: { maxRepayCap: 5_000_000n, targetHfBps: 10_200, nowSeconds: 1 },
+  });
+  assert.equal(d.verdict, ESCALATE);
+  assert.equal(d.reason, 'ABOVE_CAP');
+  assert.equal(d.advisory.capBasis, 'GROSS_CAP');
 });

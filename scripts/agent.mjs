@@ -127,7 +127,12 @@ async function main() {
     notice: extracted.notice,
     onchain,
     position: { collateral: position.collateral, debt: position.debt, liquidationThresholdBps: Number(await market.liquidationThresholdBps()) },
-    policy: { maxRepayCap: await market.maxRepayCap(), targetHfBps: TARGET_HF_BPS, nowSeconds: Math.floor(Date.now() / 1000) },
+    policy: {
+      maxRepayCap: await market.maxRepayCap(),
+      consumed: await market.consumed(borrower, LT_KEY),
+      targetHfBps: TARGET_HF_BPS,
+      nowSeconds: Math.floor(Date.now() / 1000),
+    },
   });
   console.log('decision', JSON.stringify(decision));
 
