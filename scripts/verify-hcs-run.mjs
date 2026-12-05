@@ -26,7 +26,7 @@ const eq = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 const runPath = process.argv[2]
   ? new URL(process.argv[2], `file://${process.cwd()}/`)
-  : new URL('../evidence/live-hcs-run2.json', import.meta.url);
+  : new URL('../evidence/full-run.json', import.meta.url);
 const run = JSON.parse(readFileSync(runPath, 'utf8'));
 
 const art = JSON.parse(readFileSync(new URL('../contracts/RuleShiftMarket.json', import.meta.url), 'utf8'));

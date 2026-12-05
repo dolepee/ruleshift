@@ -4,13 +4,9 @@ Protect a loan before the rules change, not after the price moves.
 
 A lending market can make a healthy loan eligible for liquidation without a price move. RuleShift reads a governance notice, checks the corresponding queued change on Hedera, and repays only if the new threshold would put the loan at risk and the required amount fits the market's configured cap.
 
-## Judge walkthrough
+## Proven on Hedera testnet
 
-1. `npm install` then `npm test`. Everything runs locally: 187 tests, no keys, no network, no testnet spend, no model call — tests use a fixture-backed adapter.
-2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local --fixture-model fixtures/extractions/threshold-68.json` — keyless full pass: recorded extraction, rules, queue read, decision, payment on an in-process chain. Drop `--fixture-model` to call a real model instead, which needs a model key.
-3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json --fixture-model fixtures/extractions/origination-60.json --fixture-model fixtures/extractions/origination-60.json` — the no-payment case, keyless.
-4. `npm run smoke:offline` runs the prospective runner against loopback mirror and RPC servers, `npm run simulate:full` drives the real send path on an in-process chain to `VERIFIED` and re-checks it with the read-only verifier, and `npm run demo:resume` replays a checked-in run read-only to `VERIFIED`; none reads a key or sends anything. `docs/prospective-hcs.md` has the detail. `npm run verify:live` is a read-only strict check of the 2026-12-05 live run and reports **PARTIAL** by design: a real repayment whose anchored intent has no usable debt or queue binding. It is historical timestamping evidence, not full prospective proof, and is kept separate from the original matched proof.
-5. Read `evidence/matrix.md` for the eleven cases and the command behind each, then `evidence/export-repay.json` and `evidence/export-hold.json` for the recorded run.
+Two identical loans at a 72% liquidation threshold, one governance cut to 68%, no price move:
 
 | Recorded demonstration | Result |
 | --- | --- |
@@ -19,6 +15,20 @@ A lending market can make a healthy loan eligible for liquidation without a pric
 | Matched control | Untouched; final health 0.985524, eligible for liquidation but not liquidated |
 
 [Queue](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xeee90425b5061537b49896180c59847cab02ec22541d1786e3db4053d49cc959) · [Payment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4) · [Activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26) · [Origination proposal](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x119179b72a64797d8f2c87309326b2de1a6443d34cc98e59e12ab8ef3b7c6cec).
+
+**Recorded before payment.** In a separate testnet run, HCS sequence 6 recorded the intent — binding 1 test HBAR of starting debt, the borrower, the market, the cap and the exact queue transaction — **8.4 seconds before** a repayment of **4,942,971 tinybars (0.04942971 test HBAR)** settled. Sequence 7 links that intent to the payment and records **0.95057029 test HBAR** remaining. The threshold change activated 926 seconds after the payment, 57 seconds after its ETA.
+
+[HCS intent · sequence 6](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/6) · [Queue transaction](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xd8a4dee2ae6579b455805bc945ca802e448598e97dc99c774a96f0a6136ad832) · [Successful repayment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e) · [Activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x1e45961ea48e9190a779a00beaada0e414633dd90ccaddc5a569d428e8c8c347) · [Linked outcome · sequence 7](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/7).
+
+In two further live attempts, a setup proposal that raised the threshold led to HOLD, and an ambiguous "LTV" notice led to REFUSE: the agent sent neither an HCS message nor a repayment. The setup proposal was a separate transaction. Both runs use a purpose-built test market, not a production lending integration, and the HCS receipt proves the amount, the queue, the debt before and after and the ordering — not that the decision was correct. The earlier partial run is kept in [evidence history](docs/prospective-hcs.md).
+
+## Judge walkthrough
+
+1. `npm install` then `npm test`. Everything runs locally: 187 tests, no keys, no network, no testnet spend, no model call — tests use a fixture-backed adapter.
+2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local --fixture-model fixtures/extractions/threshold-68.json` — keyless full pass: recorded extraction, rules, queue read, decision, payment on an in-process chain. Drop `--fixture-model` to call a real model instead, which needs a model key.
+3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json --fixture-model fixtures/extractions/origination-60.json` — the no-payment case, keyless.
+4. `npm run smoke:offline` runs the prospective runner against loopback mirror and RPC servers, `npm run simulate:full` drives the real send path on an in-process chain to `VERIFIED` and re-checks it with the read-only verifier, and `npm run demo:resume` replays a checked-in run read-only to `VERIFIED`; none reads a key or sends anything. `npm run verify:live` re-checks the verified 2026-12-05 run from its identifiers alone and prints `VERIFIED`.
+5. Read `evidence/matrix.md` for the eleven cases and the command behind each, then `evidence/export-repay.json` and `evidence/export-hold.json` for the recorded run.
 
 | Step | Model key | Wallet key | Network |
 |------|-----------|------------|---------|
@@ -29,14 +39,6 @@ A lending market can make a healthy loan eligible for liquidation without a pric
 | `--target testnet` (read-only, real model) | yes | no | testnet RPC and model endpoint |
 | `--target testnet --send` | yes, unless `--fixture-model` | `AGENT_KEY` | testnet RPC |
 | The public site | no | no | testnet RPC in the browser |
-
-## HCS bonus: timestamped repayment intent
-
-[Open the HCS proof on the live site](https://ruleshift.dolepee.com/#hcs-proof).
-
-In a **separate, live Hedera testnet run**, Hedera Consensus Service timestamped RuleShift's stated intent to repay **4,942,971 tinybars (0.04942971 test HBAR)** **8.4 seconds before** the successful payment. The intent names the queue transaction and the debt snapshot; a later HCS message links it to the settlement. The threshold change activated 926 seconds after the payment, 57 seconds after its ETA. The original matched-loan demonstration above is a separate run.
-
-[HCS intent · sequence 6](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/6) · [Queue transaction](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xd8a4dee2ae6579b455805bc945ca802e448598e97dc99c774a96f0a6136ad832) · [Successful repayment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e) · [Activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x1e45961ea48e9190a779a00beaada0e414633dd90ccaddc5a569d428e8c8c347) · [Linked outcome · sequence 7](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/7).
 
 ## Reproduce without keys
 

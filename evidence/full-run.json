@@ -25,5 +25,10 @@
   "outcomeSequence": "7",
   "outcomeDigest": "577c25f97d952087004ca39f70f3a038ec3a02ba326eacbcc1d5f603a7b3f012",
   "outcomeAt": "1796472016.522911822",
-  "status": "PENDING_ACTIVATION"
+  "status": "PENDING_ACTIVATION",
+  "intentSeq": "6",
+  "outcomeSeq": "7",
+  "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "activationHash": "0x1e45961ea48e9190a779a00beaada0e414633dd90ccaddc5a569d428e8c8c347",
+  "activationAt": "1796472936.564937942"
 }
