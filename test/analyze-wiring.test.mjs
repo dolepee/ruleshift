@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFileAllowance } from '../src/api/allowance.mjs';
+import { createModelAdapter } from '../src/api/provider.mjs';
+import { AllowanceExhausted } from '../src/api/analyze.mjs';
+
+const notice = 'from 68% to 66.9% the liquidation threshold moves';
+
+test('the durable allowance counts, refuses at the limit and releases', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'allow-'));
+  const path = join(dir, 'allowance.json');
+  const a = createFileAllowance({ path, limitPerDay: 2, now: () => Date.parse('2026-12-05T10:00:00Z') });
+  const first = await a.reserve();
+  await a.reserve();
+  assert.equal((await a.status()).remaining, 0);
+  await assert.rejects(() => a.reserve(), AllowanceExhausted);
+  await a.release(first.id);
+  assert.equal((await a.status()).remaining, 1, 'a released reservation is spendable again');
+  await a.reserve();
+  // a second process sees the same counter
+  const b = createFileAllowance({ path, limitPerDay: 2, now: () => Date.parse('2026-12-05T11:00:00Z') });
+  await assert.rejects(() => b.reserve(), AllowanceExhausted);
+});
+
+test('the allowance resets on a new day', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'allow2-'));
+  const path = join(dir, 'allowance.json');
+  const a = createFileAllowance({ path, limitPerDay: 1, now: () => Date.parse('2026-12-05T23:00:00Z') });
+  await a.reserve();
+  const next = createFileAllowance({ path, limitPerDay: 1, now: () => Date.parse('2026-12-06T00:30:00Z') });
+  const r = await next.reserve();
+  assert.ok(r.id);
+});
+
+test('the provider adapter validates model output and never returns a key', async () => {
+  const good = { status: 200, ok: true, json: async () => ({ model: 't', choices: [{ message: { content: JSON.stringify({ market: 'HBAR', asset: 'HBAR', parameter: 'liquidationThresholdBps', oldValue: 6800, newValue: 6690, effectiveTime: null, sourcePassage: 'from 68% to 66.9%' }) } }] }) };
+  const extract = createModelAdapter({ apiKey: 'sk-secret', fetchImpl: async () => good });
+  const out = await extract(notice);
+  assert.equal(out.ok, true);
+  assert.equal(out.modelLabel, 't');
+  assert.ok(!JSON.stringify(out).includes('sk-secret'));
+
+  const notJson = { status: 200, ok: true, json: async () => ({ model: 't', choices: [{ message: { content: 'nope' } }] }) };
+  const bad = await createModelAdapter({ apiKey: 'sk-secret', fetchImpl: async () => notJson })(notice);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.reason, 'MODEL_OUTPUT_NOT_JSON');
+});
+
+test('the provider surfaces a provider error instead of inventing fields', async () => {
+  const extract = createModelAdapter({ apiKey: 'sk-secret', fetchImpl: async () => ({ ok: false, status: 429 }) });
+  await assert.rejects(() => extract(notice), /provider 429/);
+});
