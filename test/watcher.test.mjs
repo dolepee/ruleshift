@@ -189,3 +189,67 @@ test('the log index comes from the record, so a second log in one transaction is
   const ids = decodeRecordSafe(raw).map((e) => e.id);
   assert.equal(new Set(ids).size, 2);
 });
+
+test('a deferred event is emitted once on the next pass and then deduped', async () => {
+  const raw = record({ hash: '0xdefer1', timestamp: '1796478900.000000000', logs: [proposedLog(KEY, 6900, 1796480000)] });
+  const start = { v: STATE_VERSION, startedAt: '2026-12-05T13:50:37.000Z', startedAtSeconds: 1796478637, cursor: null, seen: {} };
+  const readLive = async () => ({ queued: true, value: '6900', eta: '1796480000' });
+  const first = await observeOnce({
+    state: start, contractId: CONTRACT, iface,
+    fetchPage: pager([{ records: [raw], next: false }]), readLive,
+    pinnedAt: '1796478700.000000000', nowSeconds: () => 1796478901,
+  });
+  assert.equal(first.events[0].status, 'AWAITING_READBACK');
+  assert.equal(Object.keys(first.state.seen).length, 0, 'a deferred event is not remembered as seen');
+  assert.equal(first.state.cursor, null, 'the cursor does not move past a deferred event');
+
+  const second = await observeOnce({
+    state: first.state, contractId: CONTRACT, iface,
+    fetchPage: pager([{ records: [raw], next: false }]), readLive,
+    pinnedAt: '1796478950.000000000', nowSeconds: () => 1796478951,
+  });
+  assert.equal(second.events.length, 1);
+  assert.equal(second.events[0].status, 'QUEUED_WAITING');
+  assert.equal(Object.keys(second.state.seen).length, 1);
+
+  const third = await observeOnce({
+    state: second.state, contractId: CONTRACT, iface,
+    fetchPage: pager([{ records: [raw], next: false }]), readLive,
+    pinnedAt: '1796479000.000000000', nowSeconds: () => 1796479001,
+  });
+  assert.equal(third.events.length, 0, 'a restart does not re-emit it');
+});
+
+test('a deferred newer proposal does not supersede a readable older one', async () => {
+  const old = record({ hash: '0xolder', timestamp: '1796478700.500000000', logs: [proposedLog(KEY, 6690, 1796480000)] });
+  const newer = record({ hash: '0xnewer', timestamp: '1796478900.000000000', logs: [proposedLog(KEY, 6900, 1796481000)] });
+  const out = await observeOnce({
+    state: { v: STATE_VERSION, startedAt: '2026-12-05T13:50:37.000Z', startedAtSeconds: 1796478637, cursor: null, seen: {} },
+    contractId: CONTRACT, iface,
+    fetchPage: pager([{ records: [old, newer], next: false }]),
+    readLive: async () => ({ queued: true, value: '6690', eta: '1796480000' }),
+    pinnedAt: '1796478800.000000000', nowSeconds: () => 1796478901,
+  });
+  assert.equal(out.events[0].status, 'QUEUED_WAITING', 'the readable proposal is not marked superseded');
+  assert.equal(out.events[1].status, 'AWAITING_READBACK');
+});
+
+test('strict mode requires result, emitter and index on a live read', () => {
+  const good = record({ hash: '0xstrict', timestamp: '1796478701.0', logs: [proposedLog(KEY, 6690, 1796480000)] });
+  assert.equal(decodeRecord(good, iface, { contractId: CONTRACT, strict: true }).length, 0, 'fixture logs carry no mirror index');
+  const withIndex = { ...good, result: 'SUCCESS', contract_id: CONTRACT, logs: good.logs.map((l, i) => ({ ...l, contract_id: CONTRACT, index: i })) };
+  assert.equal(decodeRecord(withIndex, iface, { contractId: CONTRACT, strict: true }).length, 1);
+});
+
+test('ordering uses nanos, not floats', async () => {
+  const a = record({ hash: '0xn1', timestamp: '1796478000.000000001', logs: [proposedLog(KEY, 6690, 1796480000)] });
+  const b = record({ hash: '0xn2', timestamp: '1796478000.000000002', logs: [proposedLog(KEY, 6700, 1796480001)] });
+  const out = await observeOnce({
+    state: { v: STATE_VERSION, startedAt: '2026-12-05T13:50:37.000Z', startedAtSeconds: 1796478637, cursor: null, seen: {} },
+    contractId: CONTRACT, iface,
+    fetchPage: pager([{ records: [b, a], next: false }]),
+    readLive: async () => ({ queued: true, value: '6700', eta: '1796480001' }),
+    pinnedAt: '1796479000.000000000', nowSeconds: () => 1796479001,
+  });
+  assert.deepEqual(out.events.map((e) => e.txHash), ['0xn1', '0xn2']);
+});
