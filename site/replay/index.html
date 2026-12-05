@@ -8,8 +8,8 @@
 <meta name="description" content="Explore how RuleShift protected a real Hedera testnet loan from a governance change before the price moved.">
 <title>Replay a rule change | RuleShift</title>
 
-<link rel="stylesheet" href="/lab/assets/workspace.css"><meta name="theme-color" content="#0c0e0d"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"><script type="module" src="/lab/assets/market-strip.mjs"></script></head>
-<body class="rs-terminal">
+<link rel="stylesheet" href="/lab/assets/workspace.css"><meta name="theme-color" content="#070b09"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"><script type="module" src="/lab/assets/market-strip.mjs"></script></head>
+<body class="rs-terminal rs-replay">
 <a class="rs-skip" href="#main">Skip to content</a><header class="rs-top"><nav class="rs-shell" aria-label="Product"><a class="rs-brand" href="/"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 20h20" stroke="currentColor" opacity=".4"/><path d="M5 17h7l4-8h7M12 17l4 5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg>RuleShift</a><span class="rs-readonly">Read only</span><a href="/analyze/">Check</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/" aria-current="page">Replay</a></nav></header><div class="rs-market"><div class="rs-shell" id="market-strip"><span id="market-status">Reading Hedera testnet…</span><span>Active LT <b id="market-active">—</b></span><span>Queued <b id="market-queued">—</b></span><span>Block <b id="market-block">—</b></span></div></div>
 <main class="rs-shell" id="main">
 <section class="rs-pagehead" aria-labelledby="hero"><div><div class="eyebrow">Historical testnet replay</div><h1 id="hero">Replay a rule change</h1></div><p>Two loans started at the same health. Follow the decision that kept one above the liquidation line.</p></section>
@@ -33,7 +33,7 @@
 <div class="steps" aria-label="Decision timeline" id="steps"></div>
 <div class="decision" aria-live="polite"><span id="decisionTag" class="tag">AT RISK</span><h3 id="decisionTitle">Your loan is safe. For now.</h3><p id="decisionBody"></p></div>
 <details class="rs-cap-details" id="cap-details"><summary>Try a different cap <span id="cap-summary">0.0500 HBAR</span></summary><div class="capbox" id="capBox"><label for="cap">Rehearsal spending cap<small>Changing it does not affect Hedera.</small></label><div class="amount"><input id="cap" type="number" value="0.0500" min="0" max="1" step="0.00000001" inputmode="decimal" aria-describedby="capHint"><span>HBAR</span></div></div>
-<div id="presets" class="presets" aria-label="Example spending caps"><button class="preset" type="button" data-cap="0.0200">Try 0.02</button><button class="preset" type="button" data-cap="0.0500">Reset cap</button></div><span class="sr" id="capHint">Enter a test cap from zero to one HBAR. No funds are moved.</span></details>
+<div id="presets" class="presets" aria-label="Example spending caps"><button class="preset" type="button" data-cap="0.0200">Try 0.02</button><button class="preset" type="button" data-cap="0.0500">Reset cap</button></div><span class="rs-sr" id="capHint">Enter a test cap from zero to one HBAR. No funds are moved.</span></details>
 <div class="actions"><button type="button" class="secondary" id="prev" disabled>Back</button><button type="button" class="primary" id="next">Review the queued change →</button></div>
 <p class="stage-note">Recorded testnet run. No transaction is sent by this page.</p>
 </aside>
@@ -68,27 +68,33 @@ function renderChart(state){
   const {hold,low}=state, narrow=compactChart.matches;
   const w=narrow?368:610, xs=narrow?[39,140,248]:[52,254,451], right=w-12;
   const svg=$('chart');
-  svg.setAttribute('viewBox','0 0 '+w+' 214');
+  svg.setAttribute('viewBox','0 0 '+w+' '+(narrow?214:198));
   const y=n=>Math.round(28+(1.11-n)*1050), yDebt=n=>Math.round(28+(1.01-n)*2000);
   const scale=hold?yDebt:y, levels=hold?[1,.97,.94]:[1.10,1.05,1,.98];
   const grid=levels.map(n=>'<line x1="'+xs[0]+'" y1="'+scale(n)+'" x2="'+right+'" y2="'+scale(n)+'" class="'+(!hold&&n===1?'rs-chart-threshold':'rs-chart-grid')+'"/><text x="'+(xs[0]-7)+'" y="'+(scale(n)+4)+'" text-anchor="end" class="axis '+(!hold&&n===1?'axisRisk':'')+'">'+n.toFixed(2)+'</text>').join('');
-  const tags=(hold?['Before','Decision','After check']:narrow?['Before','Decision','After activation']:['Before change','Agent decision','After activation']).map((label,i)=>'<text x="'+xs[i]+'" y="196" text-anchor="'+(i===0?'start':'middle')+'" class="axis rs-chart-tick">'+label+'</text>').join('');
+  const tags=(hold?['Before','Decision','After check']:narrow?['Before','Decision','After activation']:['Before change','Agent decision','After activation']).map((label,i)=>'<text x="'+xs[i]+'" y="' + (narrow?196:187) + '" text-anchor="'+(i===0?'start':'middle')+'" class="axis rs-chart-tick">'+label+'</text>').join('');
   const lim=step<2?0:step===2?1:2;
   const yes=hold?[OUT.hold,OUT.hold,OUT.hold]:[OUT.start,low?OUT.start:OUT.paid,low?OUT.risk:OUT.safe], no=[OUT.start,OUT.start,OUT.risk];
-  const path=(vals,color,ghost=false)=>'<path d="'+vals.map((v,i)=>(i?'L':'M')+xs[i]+' '+scale(v)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+(ghost?1.6:2.8)+'" '+(ghost?'stroke-dasharray="5 6" opacity=".46"':'')+' stroke-linecap="round"/>';
-  const pin=(i,n,color)=>'<circle cx="'+xs[i]+'" cy="'+scale(n)+'" r="'+(i===2?'5.5':'4')+'" fill="'+color+'" stroke="#080a09" stroke-width="2"/>';
-  const endpoint=(val,text,css,offset=0)=>'<text x="'+(xs[2]+12)+'" y="'+(scale(val)+4+offset)+'" class="axis rs-endpoint '+css+'">'+text+'</text>';
-  const ivory='#f2f4ee', stone='#a1a69f', good='#34d399', bad='#f87171';
+  const path=(vals,color,ghost=false)=>'<path d="'+vals.map((v,i)=>(i?'L':'M')+xs[i]+' '+scale(v)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+(ghost?1.8:2.6)+'" '+(ghost?'stroke-dasharray="5 6" opacity=".46"':'')+' stroke-linecap="round"/>';
+  const pin=(i,n,color)=>'<circle cx="'+xs[i]+'" cy="'+scale(n)+'" r="'+(i===2?'5.5':'4')+'" fill="'+color+'" stroke="#050807" stroke-width="2"/>';
+  const endpoint=(val,text,css)=>{
+    const x=xs[2]+10, yy=scale(val), isSafe=css==='axisSafe', color=isSafe?'#34d399':css==='axisRisk'?'#fb7185':'#a3afa8';
+    const labelWidth=text.length*(narrow?5.55:6.65)+12;
+    return '<circle cx="'+xs[2]+'" cy="'+yy+'" r="8" fill="none" stroke="'+color+'" stroke-opacity=".54"/><g class="rs-chart-label"><rect x="'+x+'" y="'+(yy-10)+'" width="'+labelWidth+'" height="20" rx="4" fill="'+(isSafe?'#102a1e':css==='axisRisk'?'#2c1720':'#131c18')+'" stroke="'+color+'" stroke-opacity=".32"/><text x="'+(x+6)+'" y="'+(yy+3.5)+'" class="axis rs-endpoint '+css+'">'+text+'</text></g>';
+  };
+  const ivory='#f3f2ec', stone='#a3afa8', good='#34d399', bad='#fb7185';
   const curve=pen=>path(yes,pen,true)+(lim?path(yes.slice(0,lim+1),pen):'')+yes.slice(0,lim+1).map((v,i)=>pin(i,v,i===0?ivory:pen)).join('');
   let plot;
+  const area=!hold&&!low&&lim>0?'<path d="M'+xs[0]+' '+y(1)+' '+yes.slice(0,lim+1).map((v,i)=>'L'+xs[i]+' '+y(v)).join(' ')+' L'+xs[lim]+' '+y(1)+' Z" fill="url(#rsSafeGrad)"/>':'';
+  const defs='<defs><linearGradient id="rsSafeGrad" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#34d399" stop-opacity=".21"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></linearGradient></defs>';
   if(hold) plot=grid+curve(stone)+(step===3?endpoint(OUT.hold,'0.9662 HBAR',''):'');
   else{
     const floor=y(1);
-    plot='<rect x="'+xs[0]+'" y="'+floor+'" width="'+(right-xs[0])+'" height="'+(173-floor)+'" class="rs-chart-risk"/>'+grid+
+    plot='<rect x="'+xs[0]+'" y="'+floor+'" width="'+(right-xs[0])+'" height="'+(173-floor)+'" class="rs-chart-risk"/>'+grid+area+
       path(no,stone,true)+(lim?path(no.slice(0,lim+1),stone):'')+curve(low?bad:good)+
       (lim===2?pin(2,no[2],bad)+(low?endpoint(OUT.risk,'0.9855 Both','axisRisk'):endpoint(OUT.risk,'0.9855 Untouched','axisRisk')+endpoint(OUT.safe,'1.0200 Protected','axisSafe')):'');
   }
-  svg.innerHTML='<title id="graphTitle">'+(hold?'Debt remained at 0.9662 HBAR':'Matched loan trajectories before and after the threshold change')+'; dotted lines are stages not yet reached.</title>'+plot+tags;
+  svg.innerHTML='<title id="graphTitle">'+(hold?'Debt remained at 0.9662 HBAR':'Matched loan trajectories before and after the threshold change')+'; dotted lines are stages not yet reached.</title>'+defs+plot+tags;
 }
 function draw(){
   const s=data(), {hold,low,what,cap}=s;
@@ -132,6 +138,7 @@ function draw(){
   }
   $('decisionTag').textContent=verdict;
   $('decisionTag').dataset.verdict=verdict;
+  $('steps').dataset.verdict=verdict;
   $('decisionTag').classList.toggle('warn', ['AT RISK','ESCALATE','CHECK CAP','NO PAYMENT'].includes(verdict));
   $('decisionTitle').textContent=title;$('decisionBody').textContent=body;
   $('prev').disabled=step===0;$('next').disabled=!hold&&cap===null;

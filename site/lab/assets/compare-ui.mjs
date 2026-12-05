@@ -16,11 +16,11 @@ const scaled=(n,d)=>{const s=String(n).padStart(d+1,'0');return s.slice(0,-d)+'.
 const hbar=n=>scaled(n,8).replace(/0+$/,'').replace(/\.$/,'')+' HBAR';
 const hf=n=>n==null?'—':scaled(n,4);
 const put=(id,v)=>{el(id).textContent=v};
-function option(title, rows) {
-  const card=document.createElement('section');card.className='rs-card rs-option';
+function option(title, rows, allowed) {
+  const card=document.createElement('section');card.className='rs-card rs-option';card.dataset.feasible=allowed==null?'unknown':String(allowed);
   const heading=document.createElement('h3');heading.textContent=title;card.append(heading);
   const list=document.createElement('dl');
-  for(const [k,v] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;list.append(dt,dd)}
+  for(const [k,v] of rows){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;if(k.startsWith('Within'))dd.dataset.answer=v.toLowerCase();list.append(dt,dd)}
   card.append(list);return card;
 }
 function evaluate(){
@@ -47,8 +47,8 @@ function evaluate(){
   const C=BigInt(d.inputs.collateral),D=BigInt(d.inputs.debt),lt=BigInt(d.inputs.nextLtBps);
   const afterRepay=D-BigInt(d.repay.amountTinybars);
   matrix.append(
-    option('Partial debt repayment',[['Required',hbar(d.repay.amountTinybars)],['Projected health',afterRepay>0n?hf(C*lt/afterRepay):'No debt'],['Remaining cap',hbar(d.inputs.availableCap)],['Within cap',d.repay.withinCap?'Yes':'No']]),
-    option('Collateral top up',[['Required',hbar(d.topUp.amountTinybars)],['Projected health',hf((C+BigInt(d.topUp.amountTinybars))*lt/D)],['Available collateral',d.topUp.walletCollateralTinybars==null?'Not entered':hbar(d.topUp.walletCollateralTinybars)],['Within available amount',d.topUp.affordable==null?'Unknown':d.topUp.affordable?'Yes':'No']])
+    option('Partial debt repayment',[['Required',hbar(d.repay.amountTinybars)],['Projected health',afterRepay>0n?hf(C*lt/afterRepay):'No debt'],['Remaining cap',hbar(d.inputs.availableCap)],['Within cap',d.repay.withinCap?'Yes':'No']],d.repay.withinCap),
+    option('Collateral top up',[['Required',hbar(d.topUp.amountTinybars)],['Projected health',hf((C+BigInt(d.topUp.amountTinybars))*lt/D)],['Available collateral',d.topUp.walletCollateralTinybars==null?'Not entered':hbar(d.topUp.walletCollateralTinybars)],['Within available amount',d.topUp.affordable==null?'Unknown':d.topUp.affordable?'Yes':'No']],d.topUp.affordable)
   );
 }
 function load(name){const v=variants[name];if(v)fields.forEach((id,i)=>{el(id).value=v[i]});evaluate()}
