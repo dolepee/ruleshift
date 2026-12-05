@@ -139,7 +139,7 @@ export function verifyOutcomeRecord({ outcome, intentRecord, repayAt, records, t
 
   // The post-state the outcome claims must follow from the anchored debt and amount.
   if (!present(parsed.debtAfter)) failures.push({ code: 'OUTCOME_DEBT_MISSING' });
-  else if (present(intentRecord.parsed.debt) && present(intentRecord.parsed.amount)) {
+  else if (present(intentRecord.parsed.debt) && /^\d+$/.test(String(intentRecord.parsed.debt)) && present(intentRecord.parsed.amount)) {
     try {
       const derived = BigInt(intentRecord.parsed.debt) - BigInt(intentRecord.parsed.amount);
       if (BigInt(parsed.debtAfter) !== derived) failures.push({ code: 'OUTCOME_DEBT_ARITHMETIC_MISMATCH', derived: derived.toString(), got: parsed.debtAfter });
@@ -196,11 +196,13 @@ export function verifyFullOrder({ proposalAt, intentAt, repayAt, outcomeAt, acti
   const parsed = Object.entries(stamps).map(([k, v]) => [k, consensusTime(v)]);
   const missing = parsed.filter(([, v]) => v === null).map(([k]) => k);
   if (missing.length) return { ok: false, failures: [{ code: 'TIMESTAMP_MISSING', missing }] };
-  const order = ['proposalAt', 'intentAt', 'repayAt', 'outcomeAt', 'activationAt'];
-  for (let i = 1; i < order.length; i += 1) {
-    const prev = parsed.find(([k]) => k === order[i - 1])[1];
-    const cur = parsed.find(([k]) => k === order[i])[1];
-    if (!(prev < cur)) return { ok: false, failures: [{ code: 'ORDER_VIOLATION', at: order[i] }] };
+  const at = Object.fromEntries(parsed);
+  // Required order: queue < intent < repayment, then repayment < outcome and
+  // repayment < activation. Outcome and activation are independent of each other:
+  // an activation may land before the outcome is anchored.
+  const required = [['proposalAt', 'intentAt'], ['intentAt', 'repayAt'], ['repayAt', 'outcomeAt'], ['repayAt', 'activationAt']];
+  for (const [a, b] of required) {
+    if (!(at[a] < at[b])) return { ok: false, failures: [{ code: 'ORDER_VIOLATION', pair: [a, b] }] };
   }
   return { ok: true, failures: [] };
 }

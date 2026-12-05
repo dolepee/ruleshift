@@ -1,0 +1,20 @@
+{
+  "run": "2026-12-05T10:32:32.567Z",
+  "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "steps": [
+    {
+      "name": "topic-reused",
+      "txId": null,
+      "feeHbar": "0",
+      "spentHbar": "0.65150000"
+    },
+    {
+      "name": "propose",
+      "txId": "0xfa585d98fedaec4cf992b1675ab0e8640d677623ec6ed16c3abc30285a958ffe",
+      "feeHbar": "0.00000000",
+      "spentHbar": "0.65150000"
+    }
+  ],
+  "topicId": "0.0.11743470",
+  "eta": "1796466992"
+}
