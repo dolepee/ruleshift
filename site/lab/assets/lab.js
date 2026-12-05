@@ -39,7 +39,8 @@ function paintCompare(data){
 }
 sel('example')?.addEventListener('click',()=>{sel('notice').value='HBAR risk update: the liquidation threshold for the RuleShift HBAR market changes from 72% to 68%. This notice does not change origination limits.';sel('notice').focus();});
 form.addEventListener('submit',async event=>{event.preventDefault();detail.replaceChildren();submit.disabled=true;form.setAttribute('aria-busy','true');status.textContent='Checking…';const notice=sel('notice')?.value.trim()??'';
- try{const response=await fetch(mode==='model'?'/api/analyze':'/api/compare',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(mode==='model'?{notice}:compareCases[sel('scenario').value]),signal:AbortSignal.timeout(15000)});
+ try{if(mode==='compare'){const {compareProtection}=await import('./compare.mjs');paintCompare(compareProtection(compareCases[sel('scenario').value]));return;}
+ const response=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({notice}),signal:AbortSignal.timeout(15000)});
   if(!response.ok){let problem=null;try{problem=await response.json()}catch{}if(response.status===429||response.status===402)throw Error('The live allowance is unavailable. No additional attempt was made.');throw Error(bounded(problem?.message)??'This service is not available on this deployment. Use the recorded evidence below.');}
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('This service is not available on this deployment. Use the recorded evidence below.');
   const data=await response.json();mode==='model'?paintModel(data,notice):paintCompare(data);
