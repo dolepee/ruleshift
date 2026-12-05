@@ -17,14 +17,14 @@
 <form class="an-input" id="form">
 <label for="notice">Governance notice</label><p id="instructions">Paste plain text or choose an example. Include the rule and its new percentage.</p>
 <textarea id="notice" name="notice" aria-describedby="instructions" required maxlength="1600" rows="4">The origination LTV for new HBAR loans moves to 60%.</textarea>
-<div class="examples" aria-label="Example notices"><button type="button" class="ex" data-example="hold">New loan limit · 60%</button><button type="button" class="ex" data-example="active">Recorded threshold · 68%</button><button type="button" class="ex" data-example="different">Unmatched limit · 61%</button></div>
+<div class="examples" aria-label="Example notices"><button type="button" class="ex" data-example="hold">New loan limit · 60%</button><button type="button" class="ex" data-example="active">Check active threshold</button><button type="button" class="ex" data-example="different">Unmatched limit · 61%</button></div>
 <div class="submit"><button class="primary" id="analyze" type="submit">Check live queue →</button><small>Reads only. No wallet or API key.</small></div>
 </form>
 <section class="an-result" aria-labelledby="result-title" id="result" aria-busy="false">
 <div class="eyebrow">Market verdict</div><h2 id="result-title">Ready to check</h2><p id="reason" role="status">The check reads the market at one specific block. It won’t use replay data for a live verdict.</p>
 <dl id="facts" hidden><dt>Recognized rule</dt><dd id="rule"></dd><dt>Notice value</dt><dd id="requested"></dd><dt>Current queue</dt><dd id="queue"></dd><dt>Hedera block</dt><dd id="block"></dd><dt>Verdict</dt><dd><span class="tag" id="verdict"></span></dd></dl>
 <p id="quote" class="textquote" hidden></p>
-<div class="result-proof"><a href="https://hashscan.io/testnet/address/0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d" target="_blank" rel="noopener">Inspect the test market ↗</a><a id="historic" href="https://hashscan.io/testnet/transaction/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26" target="_blank" rel="noopener" hidden>Recorded activation ↗</a></div>
+<div class="result-proof"><a href="https://hashscan.io/testnet/address/0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d" target="_blank" rel="noopener">Inspect the test market ↗</a><a href="https://hashscan.io/testnet/transaction/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26" target="_blank" rel="noopener">Historical 68% activation ↗</a></div>
 </section>
 </div>
 <p class="separation"><strong>Browser rules, not a fresh AI run.</strong> The checker recognizes supported rules and verifies the chain. The separate <a href="/">recorded agent replay</a> shows the model driven testnet repayment. Neither page signs or spends.</p>
@@ -37,7 +37,7 @@ const market='0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
 const RPC='https://testnet.hashio.io/api';
 const keys={lt:'0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc',orig:'0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5'};
 const names={lt:'Liquidation threshold',orig:'Origination loan limit'};
-const examples={hold:'For new HBAR positions, the origination LTV is being reduced to 60 per cent.',active:'The market is lowering its liquidation threshold from 72% to 68%.',different:'For new HBAR borrowing the origination LTV changes to 61%.'};
+const examples={hold:'For new HBAR positions, the origination LTV is being reduced to 60 per cent.',different:'For new HBAR borrowing the origination LTV changes to 61%.'};
 const pct=n=>(Number(n)/100).toFixed(2)+'%';
 function parse(text){
  if(/\b(?:do(?:es)? not|did not|will not|won[’']t|no change)\b/i.test(text))return {error:'This wording does not clearly state a rule change.'};
@@ -60,7 +60,7 @@ function verdict(parsed,state){
  if(!state)return {badge:'UNVERIFIED',title:'Couldn’t verify the queue',reason:'Hedera did not return a complete live read. Nothing was inferred from saved evidence.',warn:true,queue:'Unavailable'};
  const {q,threshold}=state;
  if(parsed.rule==='lt'&&threshold===parsed.bps&&(!q.queued||q.bps!==parsed.bps)){
-   return {badge:'NO ACTION',title:'That threshold is already active',reason:'The live market already uses '+pct(threshold)+'. This notice does not match a pending change for that value.',queue:q.queued?'Different value queued: '+pct(q.bps):'No pending change for that value',historic:threshold===6800n};
+   return {badge:'NO ACTION',title:'That threshold is already active',reason:'The live market already uses '+pct(threshold)+'. This notice does not match a pending change for that value.',queue:q.queued?'Different value queued: '+pct(q.bps):'No pending change for that value'};
  }
  if(!q.queued||q.bps!==parsed.bps)return {badge:'REFUSE',title:'No matching queued change',reason:q.queued?'The notice says '+pct(parsed.bps)+', but the test market queues '+pct(q.bps)+'.':'The live test market does not currently queue this rule.',warn:true,queue:q.queued?'Different value queued: '+pct(q.bps):'Not queued'};
  if(q.used)return {badge:'NO ACTION',title:'The proposal was already used',reason:'The queue matches the notice, but its repayment permission is marked used. This is not authorization for another repayment.',queue:pct(q.bps)+' · used'};
@@ -86,22 +86,31 @@ function show(p,s,v){
  $('queue').textContent=v.queue??'Not checked';$('block').textContent=s?s.block:'Not verified';
  $('verdict').textContent=v.badge;$('verdict').classList.toggle('warn',Boolean(v.warn));
  $('quote').hidden=!p.snippet;$('quote').textContent=p.snippet?'Recognized in notice: '+p.snippet:'';
- $('historic').hidden=!v.historic;
 }
 function changed(){
  run++;$('analyze').disabled=false;$('analyze').textContent='Check live queue →';$('result').setAttribute('aria-busy','false');
  $('result-title').textContent='Ready to check';$('reason').textContent='Check this notice to read a fresh Hedera block.';
- $('facts').hidden=true;$('quote').hidden=true;$('historic').hidden=true;
+ $('facts').hidden=true;$('quote').hidden=true;
 }
 $('notice').addEventListener('input',changed);
-document.querySelectorAll('[data-example]').forEach(b=>b.addEventListener('click',()=>{$('notice').value=examples[b.dataset.example];changed();$('notice').focus();}));
-$('form').addEventListener('submit',async event=>{
- event.preventDefault();const id=++run,parsed=parse($('notice').value.trim());
- if(parsed.error){show(parsed,null,{badge:'REFUSE',title:'Notice not recognized',reason:parsed.error,warn:true});return}
- $('facts').hidden=true;$('quote').hidden=true;$('historic').hidden=true;$('result').setAttribute('aria-busy','true');$('result-title').textContent='Checking Hedera…';$('reason').textContent='Reading the proposal and active threshold at the same block.';$('analyze').disabled=true;$('analyze').textContent='Checking…';
- let result=null;try{result=await query(parsed.rule)}catch{}
+document.querySelectorAll('[data-example]').forEach(b=>b.addEventListener('click',()=>{
+ if(b.dataset.example==='active'){check(true);return}
+ $('notice').value=examples[b.dataset.example];changed();$('notice').focus();
+}));
+$('form').addEventListener('submit',event=>{event.preventDefault();check(false)});
+async function check(active){
+ const id=++run;
+ let parsed=active?{rule:'lt'}:parse($('notice').value.trim());
+ if(parsed.error){$('result').setAttribute('aria-busy','false');$('analyze').disabled=false;$('analyze').textContent='Check live queue →';show(parsed,null,{badge:'REFUSE',title:'Notice not recognized',reason:parsed.error,warn:true});return}
+ $('facts').hidden=true;$('quote').hidden=true;$('result').setAttribute('aria-busy','true');$('result-title').textContent='Checking Hedera…';$('reason').textContent='Reading the proposal and active threshold at the same block.';$('analyze').disabled=true;$('analyze').textContent='Checking…';
+ let result=null;try{result=await query(parsed.rule);if(active&&(result.threshold<1n||result.threshold>10000n))result=null}catch{}
  if(id!==run)return;
  $('result').setAttribute('aria-busy','false');$('analyze').disabled=false;$('analyze').textContent='Check live queue →';
+ if(active){
+  if(!result){show({},null,verdict({},null));return}
+  $('notice').value='The active HBAR liquidation threshold is '+pct(result.threshold)+'.';
+  parsed=parse($('notice').value);
+ }
  show(parsed,result,verdict(parsed,result));
-});
+}
 </script></body></html>
