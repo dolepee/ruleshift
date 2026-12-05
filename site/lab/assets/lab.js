@@ -1,9 +1,9 @@
 'use strict';
 const sel=id=>document.getElementById(id), mode=document.body.dataset.mode, form=sel('lab-form'), status=sel('status'), detail=sel('detail'), submit=form.querySelector('button[type=submit]');
 const compareCases={
- 'cap-short':{collateral:'144930000',debt:'100000000',nextLtBps:6200,targetHfBps:10200,capTinybars:'5000000',availableCollateralTinybars:'25000000'},
- 'already-safe':{collateral:'170000000',debt:'100000000',nextLtBps:6800,targetHfBps:10200,capTinybars:'5000000',availableCollateralTinybars:'25000000'},
- 'no-feasible-action':{collateral:'144930000',debt:'100000000',nextLtBps:6200,targetHfBps:10200,capTinybars:'5000000',availableCollateralTinybars:'1000000'}
+ 'cap-short':{collateral:'144930000',debt:'100000000',nextLtBps:6200,targetHfBps:10200,capTinybars:'5000000',walletCollateralTinybars:'25000000'},
+ 'already-safe':{collateral:'170000000',debt:'100000000',nextLtBps:6800,targetHfBps:10200,capTinybars:'5000000',walletCollateralTinybars:'25000000'},
+ 'no-feasible-action':{collateral:'144930000',debt:'100000000',nextLtBps:6200,targetHfBps:10200,capTinybars:'5000000',walletCollateralTinybars:'1000000'}
 };
 function add(tag, value, target=detail){const el=document.createElement(tag);el.textContent=String(value);target.append(el);return el}
 function facts(entries){const list=document.createElement('dl');for(const [label,v] of entries)if(v!==undefined&&v!==null&&v!==''){add('dt',label,list);add('dd',v,list)}if(list.childNodes.length)detail.append(list)}
@@ -17,14 +17,24 @@ function parseModel(data,notice){const x=data.result??data, passage=bounded(x.so
 function hbar(s){if(!/^\d{1,24}$/.test(String(s??'')))return undefined;const n=BigInt(s), f=(n%100000000n).toString().padStart(8,'0').replace(/0+$/,'');return String(n/100000000n)+(f?'.'+f:'')+' test HBAR'}
 function health(s){return /^\d{1,12}$/.test(String(s??''))?(Number(s)/10000).toFixed(4):undefined}
 function paintModel(data,notice){const x=parseModel(data,notice);status.textContent=x.v.replaceAll('_',' ');facts([['Model',x.model],['Reason',x.reason],['Extracted passage',x.passage],['Rule',x.parameter],['Proposed value',x.value],['Queue verification',x.verification],['Hedera block',x.block]]);}
+function projectedHealth(inputs,amount,kind){
+ if(![inputs?.collateral,inputs?.debt,inputs?.nextLtBps,amount].every(v=>/^\d{1,24}$/.test(String(v??''))))return undefined;
+ const c=BigInt(inputs.collateral),d=BigInt(inputs.debt),lt=BigInt(inputs.nextLtBps),a=BigInt(amount);
+ const debt=kind==='REPAY'?d-a:d;
+ if(debt===0n)return 'No debt';
+ if(debt<0n)return undefined;
+ const collateral=kind==='TOP_UP'?c+a:c;return health(String(collateral*lt/debt));
+}
 function paintCompare(data){
  const x=data.result??data;if(x.execution!=='NONE')throw Error('The endpoint did not return a read-only result.');
  status.textContent='Simulation only. No action was taken.';
  facts([['Projected health with no action',health(x.healthNow)],['Target health',health(x.inputs?.targetHfBps)]]);
  if(x.status==='HOLD'||x.status==='NO_DEBT'){add('p',x.status==='HOLD'?'HOLD: no action is needed in this scenario.':'No outstanding debt in this scenario.');return;}
  if(x.status!=='COMPARED'||!x.repay||!x.topUp)throw Error('The comparison returned an incomplete result.');
- add('h3','Repay debt');facts([['Fits remaining cap',x.repay.withinCap?'Yes':'No'],['Amount required',hbar(x.repay.amountTinybars)],['Projected health',health(x.repay.projectedHfBps)],['Remaining cap',hbar(x.inputs?.availableCap)]]);
- add('h3','Top up collateral');facts([['Amount required',hbar(x.topUp.amountTinybars)],['Projected health',health(x.topUp.projectedHfBps)],['Collateral in this scenario',hbar(x.topUp.observedAvailableTinybars)],['Fits modeled availability',x.topUp.affordableFromObserved===null?'Not verified':x.topUp.affordableFromObserved?'Yes':'No']]);
+ if (x.feasible?.action==='TOP_UP'||x.feasible?.action==='REPAY') add('p','Feasible in this scenario: '+(x.feasible.action==='TOP_UP'?'top up collateral':'repay debt')+'.');
+ else if(x.recommendation==='HUMAN_REVIEW') add('p','No option fits the scenario limits. Human review required.');
+ add('h3','Repay debt');facts([['Fits remaining cap',x.repay.withinCap?'Yes':'No'],['Amount required',hbar(x.repay.amountTinybars)],['Projected health',health(x.repay.projectedHfBps)??projectedHealth(x.inputs,x.repay.amountTinybars,'REPAY')],['Remaining cap',hbar(x.inputs?.availableCap)]]);
+ add('h3','Top up collateral');facts([['Amount required',hbar(x.topUp.amountTinybars)],['Projected health',health(x.topUp.projectedHfBps)??projectedHealth(x.inputs,x.topUp.amountTinybars,'TOP_UP')],['Collateral in this scenario',hbar(x.topUp.walletCollateralTinybars??x.topUp.observedAvailableTinybars)],['Fits modeled availability',(x.topUp.affordable??x.topUp.affordableFromObserved)==null?'Not verified':(x.topUp.affordable??x.topUp.affordableFromObserved)?'Yes':'No']]);
  add('h3','Swap quote');add('p',x.swap?.status==='QUOTED'?'An indicative quote was provided. No trade was made.':'No verified swap quote for this scenario.');
 }
 sel('example')?.addEventListener('click',()=>{sel('notice').value='HBAR risk update: the liquidation threshold for the RuleShift HBAR market changes from 72% to 68%. This notice does not change origination limits.';sel('notice').focus();});
