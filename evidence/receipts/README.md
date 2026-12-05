@@ -35,6 +35,31 @@ What it cannot prove: that no other actor sent a transaction, that the queue was
 never executed later, or that the agent did not decide differently elsewhere. A
 HOLD receipt is evidence of inaction at a moment, not proof of universal inaction.
 
+## What the verifier actually checks (v2)
+
+- digest integrity, explicitly labelled as integrity and not authentication;
+- the notice hash;
+- contract and network against the configured market;
+- the governance record: for REPAY the queue tuple is certified by the contract's
+  own guard, because `repay` reverts unless the stored proposal value and ETA match
+  exactly, so a successful payment certifies the tuple it names; for HOLD the live
+  unused tuple is read from the market;
+- the payment transaction: success, sent to the exact market, calldata decoding to
+  (borrower, proposal key, expected debt, expected value, expected ETA) all matching
+  the receipt and the loan;
+- value in the right unit: tinybars x 1e10 equals the transaction value;
+- the `Repaid` event from the same transaction, matching borrower and amount;
+- the `Activated` record, with consensus order payment before activation;
+- recomputed arithmetic: required repayment equals amount paid, protected loan at
+  or above 1.0, control loan below 1.0, and the protected counterfactual identical
+  to the control, so the payment is the only difference;
+- fail-closed on any missing evidence.
+
+Not independently verifiable from public data today: the exact `Proposed` log for
+the queue the payment consumed, because the public RPC caps `eth_getLogs` ranges
+and the mirror node does not expose the call data. The guard argument above
+covers it, and is labelled as such.
+
 ## Limits of any retrospective receipt
 
 Anchoring yesterday's cases is retrospective. It shows the evidence has not been

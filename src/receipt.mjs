@@ -20,7 +20,9 @@ export const digest = (value) => createHash('sha256').update(canonical(value)).d
 
 /** The body is everything except the digest itself. */
 export function seal(body) {
-  return { ...body, v: RECEIPT_VERSION, digest: digest({ ...body, v: RECEIPT_VERSION }) };
+  const { digest: _previous, ...rest } = body;
+  const withVersion = { ...rest, v: RECEIPT_VERSION };
+  return { ...withVersion, digest: digest(withVersion) };
 }
 
 export function unseal(receipt) {
@@ -40,6 +42,7 @@ export function repayReceipt(input) {
     extraction: input.extraction,
     queue: input.queue,
     position: input.position,
+    control: input.control ?? null,
     decision: input.decision,
     observed: input.observed,
     outcome: input.outcome,

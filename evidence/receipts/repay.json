@@ -23,16 +23,21 @@
     "collateral": "144930000",
     "debt": "100000000"
   },
+  "control": {
+    "borrower": "0x5a044bEc9dcAb9f8194EE06cFcB3D9983D347958",
+    "collateral": "144930000",
+    "debt": "100000000"
+  },
   "decision": {
     "verdict": "REPAY",
     "reason": "QUEUED_THREAT_WITHIN_CAP",
     "amount": "3380000",
-    "cap": "5000000"
+    "cap": "5000000",
+    "targetHfBps": 10200
   },
   "observed": {
-    "blockNumber": "43949887",
-    "blockHash": "0x40e5f9ec3f0d2ac80c28b2216cca33aeae5cd0a82fdea9912b0fa93920623c15",
-    "readAt": "2026-12-05T05:25:53.000Z"
+    "blockNumber": "43949995",
+    "readAt": "2026-12-05T05:29:37.468Z"
   },
   "outcome": {
     "txHash": "0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4",
@@ -41,5 +46,5 @@
     "hfAfter": "1020000000000000000"
   },
   "v": 1,
-  "digest": "ed081326b86c73e6e77519ff49377bbdf3d770515671f214114fcf5e10c5c947"
+  "digest": "3a62fd0e64c74bdf4e25335dbc914c9927d22b40a32ddc6abb77054b2e9c5f3e"
 }

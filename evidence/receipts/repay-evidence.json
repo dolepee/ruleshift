@@ -1,0 +1,38 @@
+{
+  "contract": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "network": "hedera-testnet",
+  "proposed": {
+    "at": "contract-guard",
+    "value": "6800",
+    "eta": "1796393084",
+    "txHash": null,
+    "note": "certified by the repay guard, which reverts on any mismatch"
+  },
+  "repay": {
+    "at": "43922815",
+    "blockNumber": "43922815",
+    "status": "success",
+    "to": "0x48d5bdf04Ee35c361A60f6A5735CC5a7b5f4058d",
+    "value": "33800000000000000",
+    "calldata": {
+      "borrower": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+      "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+      "expectedDebt": "100000000",
+      "expectedValue": "6800",
+      "expectedEta": "1796393084"
+    }
+  },
+  "repaidLog": {
+    "borrower": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+    "amount": "3380000"
+  },
+  "activated": {
+    "at": "43922883",
+    "value": "6800",
+    "txHash": "0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26"
+  },
+  "control": {
+    "collateral": "144930000",
+    "debt": "100000000"
+  }
+}

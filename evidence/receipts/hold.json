@@ -29,11 +29,10 @@
     "amount": "0"
   },
   "observed": {
-    "blockNumber": "43949887",
-    "blockHash": "0x40e5f9ec3f0d2ac80c28b2216cca33aeae5cd0a82fdea9912b0fa93920623c15",
-    "readAt": "2026-12-05T05:25:53.000Z"
+    "blockNumber": "43949995",
+    "readAt": "2026-12-05T05:29:37.468Z"
   },
   "outcome": null,
   "v": 1,
-  "digest": "74f88c6b1f8c2e77ba5639c47e0ffae7f9da5f22b32f1e6cd3e035b08ac5d72f"
+  "digest": "9c1a78b5997a5f089c77bca468bb924d570942e8ce1daba36ff21d9756f4c627"
 }
