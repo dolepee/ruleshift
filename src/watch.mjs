@@ -26,13 +26,14 @@ export const eventId = (contractId, txHash, logIndex) => `${contractId}:${String
 const decimal = (v) => (v === undefined || v === null ? null : String(v));
 
 /** Decode the Proposed/Activated logs in one mirror record. Never throws on shape. */
-export function decodeRecord(raw, iface, { contractId }) {
+export function decodeRecord(raw, iface, { contractId, strict = false }) {
   const out = [];
-  if (raw?.result && raw.result !== 'SUCCESS') return out;
-  if (raw?.contract_id && String(raw.contract_id) !== String(contractId)) return out;
+  if (raw?.result !== 'SUCCESS' && (strict || raw?.result)) return out;
+  if (String(raw?.contract_id ?? '') !== String(contractId) && (strict || raw?.contract_id)) return out;
   const logs = Array.isArray(raw?.logs) ? raw.logs : [];
   logs.forEach((log, position) => {
-    if (log?.contract_id && String(log.contract_id) !== String(contractId)) return;
+    if (String(log?.contract_id ?? '') !== String(contractId) && (strict || log?.contract_id)) return;
+    if (strict && !Number.isInteger(log?.index)) return;
     const index = Number.isInteger(log?.index) ? log.index : position;
     let parsed = null;
     try {
@@ -60,9 +61,9 @@ export function decodeRecord(raw, iface, { contractId }) {
 
 export function orderEvents(events) {
   return [...events].sort((a, b) => {
-    const at = Number.parseFloat(String(a.timestamp));
-    const bt = Number.parseFloat(String(b.timestamp));
-    if (at !== bt) return at - bt;
+    const cmp = compareConsensus(a.timestamp, b.timestamp);
+    if (cmp === null) return 0;
+    if (cmp !== 0) return cmp;
     return a.logIndex - b.logIndex;
   });
 }
@@ -101,43 +102,55 @@ export async function observeOnce({
   pinnedAt = null,   // consensus time of the pinned block, when the caller has one
   nowSeconds = () => Math.floor(Date.now() / 1000),
   limit = 100,
+  strict = false,
 }) {
   const startedAt = state.startedAt ?? new Date(nowSeconds() * 1000).toISOString();
   const startedAtSeconds = state.startedAtSeconds ?? Math.floor(Date.parse(startedAt) / 1000);
   const seen = { ...(state.seen ?? {}) };
   const collected = [];
-  let nextCursor = state.cursor ?? null;
+  const pendingSeen = new Set();
+  let fetchedCursor = state.cursor ?? null;
   let pages = 0;
 
+  // Read everything first; nothing is applied until the pass is complete.
   for (;;) {
-    const page = await fetchPage({ cursor: nextCursor, limit });
+    const page = await fetchPage({ cursor: fetchedCursor, limit });
     pages += 1;
     const records = Array.isArray(page?.records) ? page.records : [];
     for (const raw of records) {
-      for (const event of decodeRecord(raw, iface, { contractId })) {
-        if (seen[event.id]) continue;
-        seen[event.id] = true;
+      for (const event of decodeRecord(raw, iface, { contractId, strict })) {
+        if (seen[event.id] || pendingSeen.has(event.id)) continue;
+        pendingSeen.add(event.id);
         collected.push(event);
       }
-      if (raw?.timestamp) nextCursor = raw.timestamp;
+      if (raw?.timestamp) fetchedCursor = raw.timestamp;
     }
     if (!page?.next || records.length === 0 || pages > 50) break;
   }
 
   const ordered = orderEvents(collected);
+  const readable = (event) => {
+    if (!pinnedAt) return true;
+    const cmp = compareConsensus(event.timestamp, pinnedAt);
+    return cmp === null ? true : cmp <= 0;
+  };
+
+  // Only readable proposals can supersede anything: a proposal mined after the
+  // pin is not evidence that an older one was replaced.
   const newestByKey = new Map();
   for (const event of ordered) {
-    if (event.kind === 'PROPOSED') newestByKey.set(event.key, event);
+    if (event.kind !== 'PROPOSED' || !readable(event)) continue;
+    newestByKey.set(event.key, event);
   }
 
   const events = [];
-  for (const event of ordered) {
+  let firstDeferred = -1;
+  for (let i = 0; i < ordered.length; i += 1) {
+    const event = ordered[i];
     const observed = compareConsensus(event.timestamp, `${startedAtSeconds}.0`);
-    const label = observed === null
-      ? 'LABEL_UNKNOWN'
-      : (observed >= 0 ? 'OBSERVED_NEW' : 'HISTORICAL_CATCHUP');
-    const newerThanPin = pinnedAt ? compareConsensus(event.timestamp, pinnedAt) : null;
-    if (newerThanPin !== null && newerThanPin > 0) {
+    const label = observed === null ? 'LABEL_UNKNOWN' : (observed >= 0 ? 'OBSERVED_NEW' : 'HISTORICAL_CATCHUP');
+    if (!readable(event)) {
+      if (firstDeferred === -1) firstDeferred = i;
       events.push({ ...event, label, status: 'AWAITING_READBACK', detail: { pinnedAt } });
       continue;
     }
@@ -145,8 +158,15 @@ export async function observeOnce({
     const newest = newestByKey.get(event.key);
     const supersededBy = event.kind === 'PROPOSED' && newest && newest.id !== event.id ? newest.txHash : null;
     const verdict = classify(event, { live, nowSeconds: nowSeconds(), supersededBy });
+    seen[event.id] = true;
     events.push({ ...event, label, ...verdict });
   }
 
-  return { state: { v: STATE_VERSION, startedAt, startedAtSeconds, cursor: nextCursor, seen }, events, pages };
+  // The cursor may not move past an event that was deferred: otherwise the next
+  // pass would never see it again.
+  const cursor = firstDeferred === -1
+    ? fetchedCursor
+    : (ordered[firstDeferred - 1]?.timestamp ?? state.cursor ?? null);
+
+  return { state: { v: STATE_VERSION, startedAt, startedAtSeconds, cursor, seen }, events, pages };
 }

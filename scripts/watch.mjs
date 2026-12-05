@@ -74,16 +74,18 @@ async function fetchPage({ cursor, limit: take }) {
   return { records, next: Boolean(body.links?.next) };
 }
 
-// One pinned block for the whole pass: every readback sees the same state. The
-// mirror gives that block's consensus time, so an event mined after the pin is
-// never compared against older state.
-const pinned = await provider.getBlockNumber();
-const blockRes = await fetch(`${MIRROR}/api/v1/blocks/${pinned}`);
-if (!blockRes.ok) {
-  console.error(JSON.stringify({ status: 'READ_FAILED', reason: `block ${pinned} is not readable`, stateUnchanged: true }));
-  process.exit(1);
+// Each pass pins its own block, and the mirror gives that block's consensus
+// time: an event mined after the pin is deferred, never classified against
+// older state. A fresh pin next pass is what makes the deferred event readable.
+async function pinBlock() {
+  // Pin the newest block the mirror can describe, so the block number and its
+  // consensus time always come from the same source and the pin is readable.
+  const res = await fetch(`${MIRROR}/api/v1/blocks?limit=1&order=desc`);
+  if (!res.ok) throw new Error(`mirror blocks are not readable (${res.status})`);
+  const block = (await res.json())?.blocks?.[0];
+  if (!block?.number || !block?.timestamp?.from) throw new Error('mirror returned no usable block');
+  return { number: block.number, at: block.timestamp.from };
 }
-const pinnedAt = (await blockRes.json())?.timestamp?.from ?? null;
 let readError = null;
 const readLive = async (key) => {
   if (readError) throw readError;
@@ -97,13 +99,18 @@ const readLive = async (key) => {
 };
 
 let state = loadState();
+let pinned = null;
+let pinnedAt = null;
 let reported = 0;
 let historical = 0;
 let observedNew = 0;
 const passes = poll ? maxPolls : 1;
 for (let pass = 1; pass <= passes; pass += 1) {
   try {
-    const result = await observeOnce({ state, contractId, iface, fetchPage, readLive, limit, pinnedAt });
+    const pin = await pinBlock();
+    pinned = pin.number;
+    pinnedAt = pin.at;
+    const result = await observeOnce({ state, contractId, iface, fetchPage, readLive, limit, pinnedAt, strict: true });
     for (const event of result.events) console.log(JSON.stringify(event));
     state = result.state;
     writeFileSync(stateUrl, `${JSON.stringify(state, null, 2)}\n`);
