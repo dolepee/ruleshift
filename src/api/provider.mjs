@@ -15,6 +15,16 @@ export const BANKR_ENDPOINT = 'https://llm.bankr.bot/v1/chat/completions';
 const PROMPT = (notice) => `Extract exactly one governance change from this notice as JSON with keys market, asset, parameter, oldValue, newValue, effectiveTime, sourcePassage. Use parameter liquidationThresholdBps, originationLtv, or borrowCap. Percent thresholds are basis points. Use effectiveTime null if missing. sourcePassage must be copied verbatim from the notice. Reply with JSON only.\n\nNOTICE:\n${notice}`;
 
 export class ProviderConfigError extends Error {}
+// Only accept written aliases of the purpose-built RuleShift HBAR market.
+// Other protocols and assets remain rejected by validateExtraction.
+const ruleShiftHbarAliases = new Set(['ruleshift hbar', 'ruleshift hbar market', 'hbar market']);
+function normalizeMarket(proposed, market, asset) {
+  const hbar = (v) => String(v ?? '').trim().toLowerCase() === 'hbar';
+  if (!proposed || typeof proposed !== 'object' || !hbar(market) || !hbar(asset)) return proposed;
+  const label = String(proposed.market ?? '').trim().toLowerCase();
+  return ruleShiftHbarAliases.has(label) ? { ...proposed, market } : proposed;
+}
+
 
 const SECRET_PATTERNS = [/bk_[A-Za-z0-9_-]{6,}/g, /Bearer\s+[A-Za-z0-9._-]+/gi];
 
@@ -94,7 +104,7 @@ export function createModelAdapter({ apiKey, model, fetchImpl = fetch, market = 
     try { proposed = JSON.parse(text); } catch {
       return { ok: false, reason: 'MODEL_OUTPUT_NOT_JSON', modelLabel: model, latencyMs: Date.now() - started, diagnostic: { kind: 'MODEL_OUTPUT', contentLength: text.length, snippet: sanitizeSnippet(text, 120) } };
     }
-    const checked = validateExtraction(proposed, notice, { market, asset });
+    const checked = validateExtraction(normalizeMarket(proposed, market, asset), notice, { market, asset });
     if (!checked.ok) {
       return { ok: false, reason: checked.reason, modelLabel: model, latencyMs: Date.now() - started, diagnostic: { kind: 'SCHEMA', reason: checked.reason } };
     }
