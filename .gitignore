@@ -6,3 +6,14 @@ evidence/prospective-store.jsonl
 
 # watcher state is local, not evidence
 evidence/watch-state.json
+
+# Private recording and submission preparation
+/docs/borrower-walkthrough.md
+/SUBMISSION.md
+/docs/DEMO_SCRIPT.md
+/DEMO_SCRIPT.md
+demo-script.*
+*-demo-script.*
+/docs/*SUBMISSION*.md
+SUBMISSION_CHECKLIST.md
+submission-checklist.*
