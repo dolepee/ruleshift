@@ -36,17 +36,35 @@ export function preflight(input) {
 /** An over-cap decision is a human handoff, not an approval flow. Write down
  * exactly what a person must decide, and send nothing. */
 export function handoff(decision, context) {
+  const advisory = decision.advisory ?? null;
+  const gross = decision.cap ?? context.cap ?? null;
+  // The advisory is computed from the verified cap and consumption snapshot. When
+  // it is absent, the shortfall can only be described against the gross cap, and
+  // saying so is better than a negative number that looks like a refund.
+  const shortfall = advisory?.shortfallTinybars
+    ?? (gross && decision.minRepay ? String(BigInt(decision.minRepay) - BigInt(gross)) : null);
   return {
     kind: 'HUMAN_HANDOFF_REQUIRED',
     reason: decision.reason,
     requiredAmount: decision.minRepay,
-    cap: decision.cap ?? context.cap,
-    shortfall: decision.cap ? String(BigInt(decision.minRepay) - BigInt(decision.cap)) : null,
+    cap: {
+      gross: gross === null ? null : String(gross),
+      available: advisory?.availableCapTinybars ?? null,
+      basis: advisory?.capBasis ?? 'GROSS_CAP',
+    },
+    shortfall,
+    projection: advisory ? {
+      debtAtAvailableCap: advisory.projectedDebtTinybars,
+      healthFactorBps: advisory.projectedHfBps,
+      targetHealthFactorBps: advisory.targetHfBps ?? null,
+    } : null,
+    execution: advisory?.execution ?? 'NONE',
     market: context.market,
     borrower: context.borrower,
     proposal: context.proposal,
     meaning:
-      'The repayment needed to protect this loan is larger than the cap the borrower published. ' +
-      'No transaction was sent. A person must either raise the cap deliberately or accept the position.',
+      'The repayment needed to protect this loan is larger than the cap configured on this test market deployment. ' +
+      'That cap belongs to the deployment, not to the borrower, and no transaction was sent. ' +
+      'A person must either raise it deliberately or accept the position.',
   };
 }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { preflight, handoff } from '../src/preflight.mjs';
+import { decide } from '../src/decision.mjs';
+import { requiredRepayTinybars } from '../src/shortfall.mjs';
 
 const decision = { verdict: 'REPAY', minRepay: '3380000', reason: 'QUEUED_THREAT_WITHIN_CAP' };
 const expected = { debt: '100000000', value: '6800', eta: '1796393084' };
@@ -51,5 +53,25 @@ test('an over-cap decision becomes an explicit human handoff, not an approval', 
   const h = handoff(escalate, { market: '0x48d5bd…', borrower: '0x834E9a…', proposal: 'liquidationThresholdBps=6600', cap: '5000000' });
   assert.equal(h.kind, 'HUMAN_HANDOFF_REQUIRED');
   assert.equal(h.shortfall, '511323');
-  assert.match(h.meaning, /No transaction was sent/);
+  assert.equal(h.cap.basis, 'GROSS_CAP');
+  assert.match(h.meaning, /no transaction was sent/i);
+  assert.match(h.meaning, /deployment, not to the borrower/);
+});
+
+test('the handoff reports the advisory, so one tinybar short is not a negative shortfall', () => {
+  const required = requiredRepayTinybars({ collateral: 144_930_000n, debt: 100_000_000n, ltBps: 6690, targetHfBps: 10_200 });
+  const decision = decide({
+    notice: { parameter: 'liquidationThresholdBps', newValue: 6690 },
+    onchain: { queued: true, parameter: 'liquidationThresholdBps', value: '6690', eta: 0 },
+    position: { collateral: 144_930_000n, debt: 100_000_000n, liquidationThresholdBps: 6690n },
+    policy: { maxRepayCap: 5_000_000n, consumed: 5_000_000n - required + 1n, targetHfBps: 10_200, nowSeconds: 1 },
+  });
+  assert.equal(decision.verdict, 'ESCALATE');
+  const h = handoff(decision, { market: '0x48d5bd…', borrower: '0xf7B6…', proposal: 'liquidationThresholdBps=6690' });
+  assert.equal(h.shortfall, '1', 'exactly one tinybar, not a negative number');
+  assert.equal(h.cap.basis, 'REMAINING_CAP');
+  assert.equal(h.cap.available, (required - 1n).toString());
+  assert.equal(h.cap.gross, '5000000');
+  assert.equal(h.execution, 'NONE');
+  assert.equal(h.projection.debtAtAvailableCap, decision.advisory.projectedDebtTinybars);
 });
