@@ -90,6 +90,7 @@ const evmMaxFeeHbar = arg('evm-max-fee-hbar', '0.5');
 const headroomHbar = arg('headroom-hbar', '0.1');
 const topicSetupHbar = arg('topic-setup-hbar', OPERATOR_BOUNDS.topicCreationHbar);
 const queueSetupHbar = arg('queue-setup-hbar', OPERATOR_BOUNDS.queueSetupHbar);
+const debtRefreshHbar = arg('debt-refresh-hbar', OPERATOR_BOUNDS.debtRefreshHbar);
 const activationHbar = arg('activation-hbar', OPERATOR_BOUNDS.activationHbar);
 
 const artifact = JSON.parse(readFileSync(new URL('../contracts/RuleShiftMarket.json', import.meta.url), 'utf8'));
@@ -220,7 +221,7 @@ const budget = (() => {
   try {
     return planBudget({
       maxFeeHbar, repayTinybars: seed.decision.amount, hcsMessages: 2,
-      hcsFeeHbar, evmMaxFeeHbar, topicSetupHbar, queueSetupHbar, activationHbar, headroomHbar,
+      hcsFeeHbar, evmMaxFeeHbar, topicSetupHbar, queueSetupHbar, debtRefreshHbar, activationHbar, headroomHbar,
     });
   } catch (error) {
     die(`budget refused: ${error.message}`, 2, error.breakdown ? { budget: error.breakdown } : {});

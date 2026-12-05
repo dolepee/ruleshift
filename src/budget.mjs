@@ -5,10 +5,10 @@
 // before any write if the sum plus headroom exceeds the operator's ceiling.
 //
 // The plan is all-in: it includes the owner-side setup that makes the run
-// possible (topic creation, the queue/propose transaction and the later
-// activation transaction), not just what the payer's key spends. Each
-// operator-side line is bounded above, so the plan can never quietly assume a
-// free setup.
+// possible (topic creation, the queue/propose transaction, the debt refresh that
+// keeps the snapshot inside its 900-second gate, and the later activation
+// transaction), not just what the payer's key spends. Each operator-side line is
+// bounded above, so the plan can never quietly assume a free setup.
 //
 // Nothing here ever buys or converts HBAR. If the account cannot cover the
 // payer-side plan, the run stops.
@@ -22,6 +22,7 @@ export const HBAR_TINYBARS = 100_000_000n;
 export const OPERATOR_BOUNDS = Object.freeze({
   topicCreationHbar: '0.1',
   queueSetupHbar: '0.05',
+  debtRefreshHbar: '0.05',
   activationHbar: '0.05',
 });
 
@@ -62,6 +63,7 @@ const format = (tiny) => {
  * @param {string|number} input.evmMaxFeeHbar    explicit ceiling for the repayment call
  * @param {string|number} [input.topicSetupHbar] allowance for topic creation, default and maximum 0.1
  * @param {string|number} [input.queueSetupHbar] allowance for the queue/propose transaction, default and maximum 0.05
+ * @param {string|number} [input.debtRefreshHbar] allowance for the owner's debt refresh (setPosition), default and maximum 0.05
  * @param {string|number} [input.activationHbar] allowance for the activation transaction, default and maximum 0.05
  * @param {string|number} input.headroomHbar     explicit contingency, counted in the sum
  */
@@ -69,6 +71,7 @@ export function planBudget({
   maxFeeHbar, repayTinybars, hcsMessages = 2, hcsFeeHbar,
   evmMaxFeeHbar, topicSetupHbar = OPERATOR_BOUNDS.topicCreationHbar,
   queueSetupHbar = OPERATOR_BOUNDS.queueSetupHbar,
+  debtRefreshHbar = OPERATOR_BOUNDS.debtRefreshHbar,
   activationHbar = OPERATOR_BOUNDS.activationHbar,
   headroomHbar,
 }) {
@@ -85,6 +88,7 @@ export function planBudget({
   const operatorLines = [
     { name: 'topic creation', tinybars: boundedTinybars(topicSetupHbar, '--topic-setup-hbar', OPERATOR_BOUNDS.topicCreationHbar) },
     { name: 'queue/setup (propose)', tinybars: boundedTinybars(queueSetupHbar, '--queue-setup-hbar', OPERATOR_BOUNDS.queueSetupHbar) },
+    { name: 'debt refresh (setPosition)', tinybars: boundedTinybars(debtRefreshHbar, '--debt-refresh-hbar', OPERATOR_BOUNDS.debtRefreshHbar) },
     { name: 'activation (activate)', tinybars: boundedTinybars(activationHbar, '--activation-hbar', OPERATOR_BOUNDS.activationHbar) },
   ];
   const payerLines = [

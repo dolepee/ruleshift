@@ -58,8 +58,11 @@ Owner-side setup, each with a published upper bound:
 
 - topic creation: `--topic-setup-hbar`, default and maximum 0.1 HBAR (0 is
   allowed only when an existing topic is reused);
-- queue/setup: `--queue-setup-hbar`, the owner's `propose` transaction, default
-  and maximum 0.05 HBAR;
+- queue/setup: `--queue-setup-hbar`, the owner's `propose` (or the combined
+  `setup`) transaction, default and maximum 0.05 HBAR;
+- debt refresh: `--debt-refresh-hbar`, the owner's `setPosition` call that
+  resets `lastDebtRead` before the intent so the 900-second gate can pass,
+  default and maximum 0.05 HBAR;
 - activation: `--activation-hbar`, the owner's later `activate` transaction,
   default and maximum 0.05 HBAR.
 
@@ -78,14 +81,19 @@ On the send path the payer's mirror balance must cover the payer side
 lines are counted in the ceiling but are not held by the payer. Nothing here
 buys or converts HBAR.
 
-At the published defaults the plan is 0.9338 HBAR: 0.2 HBAR of owner-side setup
-(0.1 + 0.05 + 0.05) and 0.7338 HBAR of payer-side spend (0.1 messages + 0.0338
-repayment + 0.5 EVM maximum + 0.1 headroom). Against a 1 HBAR ceiling that
-leaves 0.0662 HBAR of headroom; the recommended authorisation is 1 HBAR.
+At the published defaults the plan is 0.9838 HBAR: 0.25 HBAR of owner-side setup
+(0.1 topic + 0.05 queue + 0.05 refresh + 0.05 activation) and 0.7338 HBAR of
+payer-side spend (0.1 messages + 0.0338 repayment + 0.5 EVM maximum + 0.1
+headroom). Against a 1 HBAR ceiling that leaves 0.0162 HBAR; the recommended
+authorisation is 1 HBAR, and any further step is a stop-and-ask, not headroom to
+spend. None of these are measured network charges: they are bounds, and the real
+cost of each call is recorded from its receipt on the run.
 
 A reuse is planned explicitly rather than hidden: reusing an existing topic
 sets `--topic-setup-hbar 0`, and a proposal already queued sets
-`--queue-setup-hbar 0`, each recorded in the printed breakdown.
+`--queue-setup-hbar 0`, each recorded in the printed breakdown. The refresh is
+never planned as zero: a live run cannot pass the staleness gate without it, so
+only an explicit figure below the bound is accepted.
 
 ## Execution and proof are separate
 

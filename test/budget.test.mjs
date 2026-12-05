@@ -10,13 +10,13 @@ const base = {
 test('the aggregate includes every planned line, including owner-side setup', () => {
   const b = planBudget(base);
   const total = b.lines.reduce((sum, line) => sum + BigInt(line.tinybars), 0n);
-  assert.equal(total, 93380000n);
-  assert.equal(b.totalHbar, '0.9338');
-  assert.equal(b.operatorTotalHbar, '0.2');
+  assert.equal(total, 98380000n);
+  assert.equal(b.totalHbar, '0.9838');
+  assert.equal(b.operatorTotalHbar, '0.25');
   assert.equal(b.payerTotalHbar, '0.7338');
   assert.equal(b.purchase, 'none');
   assert.deepEqual(b.lines.map((l) => l.name), [
-    'topic creation', 'queue/setup (propose)', 'activation (activate)',
+    'topic creation', 'queue/setup (propose)', 'debt refresh (setPosition)', 'activation (activate)',
     'HCS messages (2)', 'repayment value', 'EVM maximum fee', 'headroom',
   ]);
 });
@@ -28,19 +28,20 @@ test('setup is never a silent zero: the default plan carries the published bound
 });
 
 test('a reuse may plan a smaller owner-side figure, but never above the bound', () => {
-  const reuse = planBudget({ ...base, topicSetupHbar: '0', queueSetupHbar: '0.01', activationHbar: '0.02' });
-  assert.equal(reuse.totalHbar, '0.7638');
+  const reuse = planBudget({ ...base, topicSetupHbar: '0', queueSetupHbar: '0.01', debtRefreshHbar: '0.02', activationHbar: '0.02' });
+  assert.equal(reuse.totalHbar, '0.7838');
   assert.throws(() => planBudget({ ...base, topicSetupHbar: '0.11' }), (error) => {
     assert.equal(error.code, 'OPERATOR_COST_UNBOUNDED');
     return true;
   });
   assert.throws(() => planBudget({ ...base, queueSetupHbar: '0.06' }), /published bound/);
+  assert.throws(() => planBudget({ ...base, debtRefreshHbar: '0.06' }), /published bound/);
   assert.throws(() => planBudget({ ...base, activationHbar: '0.06' }), /published bound/);
 });
 
 test('the repayment value is part of the all-in ceiling, not outside it', () => {
-  assert.equal(planBudget({ ...base, maxFeeHbar: '0.95' }).totalHbar, '0.9338');
-  assert.throws(() => planBudget({ ...base, maxFeeHbar: '0.9' }), /aggregate budget/);
+  assert.equal(planBudget(base).totalHbar, '0.9838');
+  assert.throws(() => planBudget({ ...base, maxFeeHbar: '0.98' }), /aggregate budget/);
 });
 
 test('a ceiling that only covers fees, not the payment, is refused', () => {
