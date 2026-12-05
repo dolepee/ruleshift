@@ -21,11 +21,9 @@ A lending market can make a healthy loan eligible for liquidation without a pric
 
 ## HCS bonus: timestamped repayment intent
 
-In a **separate, live Hedera testnet run**, Hedera Consensus Service timestamped RuleShift's stated intent to repay 0.0338 test HBAR **7.008 seconds before** the successful payment. The 68% threshold activated **294.955 seconds after** the payment. A later HCS message links the intent digest to the successful transaction. The original matched-loan demonstration above is a separate run.
+In a **separate, live Hedera testnet run**, Hedera Consensus Service timestamped RuleShift's stated intent to repay **4,942,971 tinybars (0.04942971 test HBAR)** **8.4 seconds before** the successful payment. The intent names the queue transaction and the debt snapshot; a later HCS message links it to the settlement. The threshold change activated 926 seconds after the payment, 57 seconds after its ETA. The original matched-loan demonstration above is a separate run.
 
-[HCS intent · sequence 2](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/2) · [Successful repayment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x804199da15a1ba72d70287fe510fd339d53750c256ce52fa7914ed8340d5bd0b) · [68% activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x37352feeabac9e9380e9ddebeb3fd55206f6c5d78f4b17888f625f7b072c3093) · [Linked HCS outcome · sequence 5](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/5).
-
-The intent anchors the amount, borrower, rule key, threshold and ETA. It does not contain a valid debt snapshot or the exact queue transaction hash. This is **verified timestamping evidence, not a fully verified pre-payment decision**. The outcome was anchored after activation; its role is to link the settled payment, not to authorize it.
+[HCS intent · sequence 6](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/6) · [Queue transaction](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xd8a4dee2ae6579b455805bc945ca802e448598e97dc99c774a96f0a6136ad832) · [Successful repayment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e) · [Activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x1e45961ea48e9190a779a00beaada0e414633dd90ccaddc5a569d428e8c8c347) · [Linked outcome · sequence 7](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/7).
 
 ## Reproduce without keys
 

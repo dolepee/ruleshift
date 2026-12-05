@@ -16,7 +16,9 @@ Open [Verify Hedera records](https://ruleshift.dolepee.com/#proof) without signi
 
 ## Hedera Consensus Service
 
-In a separate testnet run, [HCS sequence 2](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/2) timestamped a planned 0.0338 test HBAR repayment 7.008 seconds before the [successful transfer](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x804199da15a1ba72d70287fe510fd339d53750c256ce52fa7914ed8340d5bd0b). [HCS sequence 5](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/5) links the intent digest to that settlement. This proves the amount was recorded before payment; the intent did not include a valid debt snapshot or the exact queue transaction hash, so it does not verify the full decision.
+In a separate testnet run, [HCS sequence 6](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/6) recorded the intent to repay **4,942,971 tinybars (0.04942971 test HBAR)** 8.4 seconds before the [successful transfer](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e). [HCS sequence 7](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/7) links that intent digest to the settlement. The intent names the [queue transaction](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xd8a4dee2ae6579b455805bc945ca802e448598e97dc99c774a96f0a6136ad832), the debt snapshot (1.00000000 before, 0.95057029 after), the market, the borrower and the cap. The threshold change activated 926 seconds after the payment and 57 seconds after its ETA.
+
+Two further live attempts were refused before any write: a proposal that *raised* the threshold returned HOLD, and an ambiguous "LTV" notice returned REFUSE. Both left the topic at seven messages and produced no payment.
 
 ## Why the guard matters
 
@@ -24,6 +26,6 @@ The repayment and resulting debt decrease happen together. The operation is tied
 
 ## Evidence limits
 
-RuleShift uses a purpose-built Hedera test market, not a production lending integration. The matched control uses a recorded snapshot, not an independent archival read. The historical receipts prove repayment timing relative to activation, not when the agent formed its decision. HOLD reports no linked repayment, not absence of all transactions. The separate HCS receipt is evidence of timing and linkage only.
+RuleShift uses a purpose-built Hedera test market, not a production lending integration. The matched control uses a recorded snapshot, not an independent archival read. The historical receipts prove repayment timing relative to activation, not when the agent formed its decision. HOLD reports no linked repayment, not absence of all transactions. The HCS receipt proves the amount, the queue it names, the debt snapshot and the ordering; it does not prove that the decision itself was correct.
 
 **Stack:** Solidity on Hedera EVM, Node.js, ethers and viem. The application includes local fixture-backed tests and a read-only browser verifier.
