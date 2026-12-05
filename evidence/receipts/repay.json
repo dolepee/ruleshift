@@ -1,0 +1,52 @@
+{
+  "kind": "REPAY",
+  "network": "hedera-testnet",
+  "contract": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "contractId": "0.0.11729190",
+  "notice": {
+    "hash": "3a980dde322390b8de51fb818528cf91468c9e1379afb12d3c37478ea0f9ec5d",
+    "text": "Governance moves the liquidation threshold from 72% to 68% next Friday."
+  },
+  "extraction": {
+    "parameter": "liquidationThresholdBps",
+    "oldValue": 7200,
+    "newValue": 6800,
+    "method": "model+verified"
+  },
+  "queue": {
+    "proposalKey": "liquidationThresholdBps",
+    "proposalId": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+    "value": "6800",
+    "eta": "1796393084"
+  },
+  "position": {
+    "borrower": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+    "collateral": "144930000",
+    "debt": "100000000"
+  },
+  "control": {
+    "borrower": "0x5a044bEc9dcAb9f8194EE06cFcB3D9983D347958",
+    "collateral": "144930000",
+    "debt": "100000000",
+    "provenance": "export"
+  },
+  "decision": {
+    "verdict": "REPAY",
+    "reason": "QUEUED_THREAT_WITHIN_CAP",
+    "amount": "3380000",
+    "cap": "5000000",
+    "targetHfBps": 10200
+  },
+  "observed": {
+    "readAt": "2026-12-05T05:50:54.287Z",
+    "source": "mirror contract results"
+  },
+  "outcome": {
+    "txHash": "0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4",
+    "amount": "3380000",
+    "debtAfter": "96620000",
+    "hfAfter": "1020000000000000000"
+  },
+  "v": 1,
+  "digest": "7d917d6dd65aa36d655292a7bd1d1f57db9d0e1d6184c509307a2870747db46a"
+}

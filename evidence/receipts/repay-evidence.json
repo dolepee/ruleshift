@@ -1,0 +1,53 @@
+{
+  "contractId": "0.0.11729190",
+  "network": "hedera-testnet",
+  "proposal": {
+    "hash": "0xeee90425b5061537b49896180c59847cab02ec22541d1786e3db4053d49cc959",
+    "contractId": "0.0.11729190",
+    "timestamp": "1796392934.828881153",
+    "calldata": {
+      "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+      "value": "6800",
+      "eta": "1796393084"
+    },
+    "log": {
+      "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+      "value": "6800",
+      "eta": "1796393084"
+    }
+  },
+  "repay": {
+    "hash": "0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4",
+    "contractId": "0.0.11729190",
+    "timestamp": "1796392958.744448897",
+    "amount": "3380000",
+    "calldata": {
+      "borrower": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+      "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+      "expectedDebt": "100000000",
+      "expectedValue": "6800",
+      "expectedEta": "1796393084"
+    },
+    "log": {
+      "borrower": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+      "amount": "3380000"
+    }
+  },
+  "activation": {
+    "hash": "0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26",
+    "contractId": "0.0.11729190",
+    "timestamp": "1796393096.979205751",
+    "calldata": {
+      "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc"
+    },
+    "log": {
+      "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+      "value": "6800"
+    }
+  },
+  "control": {
+    "collateral": "144930000",
+    "debt": "100000000",
+    "provenance": "export"
+  }
+}
