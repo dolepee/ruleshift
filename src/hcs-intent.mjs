@@ -15,7 +15,17 @@ export function intentDigest(intent) {
   return digest(rest);
 }
 
+// Economic and queue fields are decimal integers, checked before anything is
+// written. A missing snapshot must fail here rather than become the literal
+// string "undefined" on a topic nobody can edit afterwards.
+const decimal = (field, value) => {
+  const s = String(value ?? '');
+  if (!/^\d+$/.test(s) || BigInt(s) <= 0n) throw new Error(`INTENT_${field}_INVALID: ${s}`);
+  return s;
+};
+
 export function buildIntent(input) {
+  const proposal = input.proposal ?? {};
   return seal({
     v: INTENT_VERSION,
     kind: 'INTENT',
@@ -27,16 +37,16 @@ export function buildIntent(input) {
     contractEvm: input.contractEvm,
     borrower: input.borrower,
     proposal: {
-      key: input.proposal.key,
-      value: String(input.proposal.value),
-      eta: String(input.proposal.eta),
+      key: proposal.key,
+      value: decimal('QUEUE_VALUE', proposal.value),
+      eta: decimal('QUEUE_ETA', proposal.eta),
       // The queue transaction itself, not a caller-supplied timestamp.
-      txHash: input.proposal.txHash,
-      at: input.proposal.at,
+      txHash: proposal.txHash,
+      at: proposal.at,
     },
-    debt: String(input.expectedDebt),
-    amount: String(input.amount),
-    cap: String(input.cap),
+    debt: decimal('DEBT', input.expectedDebt),
+    amount: decimal('AMOUNT', input.amount),
+    cap: decimal('CAP', input.cap),
     decision: { verdict: input.decision.verdict, reason: input.decision.reason, targetHfBps: input.decision.targetHfBps },
     noticeHash: input.noticeHash,
     createdAt: input.createdAt,

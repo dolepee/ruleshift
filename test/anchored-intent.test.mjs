@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildIntent, buildOutcome } from '../src/hcs-intent.mjs';
 import { verifyAnchoredIntent, verifyRepayment, verifyOutcomeRecord } from '../src/proof.mjs';
-import { digest } from '../src/receipt.mjs';
+import { digest, seal } from '../src/receipt.mjs';
 
 const LT_KEY = '0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc';
 const BORROWER = '0x834E9a0935c9C097bC2702596FfbCf0c15600f41';
@@ -30,7 +30,8 @@ test('a complete anchored intent passes', () => {
 });
 
 test('a literal "undefined" debt is rejected, not skipped', () => {
-  const r = verifyAnchoredIntent({ parsed: build({ expectedDebt: 'undefined' }) });
+  // The builder now refuses this, so the anchored shape is forged directly.
+  const r = verifyAnchoredIntent({ parsed: seal({ ...build(), debt: 'undefined' }) });
   assert.equal(r.ok, false);
   assert.ok(codes(r.failures).includes('INTENT_DEBT_INVALID'), JSON.stringify(r.failures));
 });
@@ -43,8 +44,8 @@ test('a missing debt is rejected', () => {
 });
 
 test('a non-numeric amount or cap is rejected', () => {
-  assert.ok(codes(verifyAnchoredIntent({ parsed: build({ amount: '3380000x' }) }).failures).includes('INTENT_AMOUNT_INVALID'));
-  assert.ok(codes(verifyAnchoredIntent({ parsed: build({ cap: '' }) }).failures).includes('INTENT_CAP_MISSING'));
+  assert.ok(codes(verifyAnchoredIntent({ parsed: seal({ ...build(), amount: '3380000x' }) }).failures).includes('INTENT_AMOUNT_INVALID'));
+  assert.ok(codes(verifyAnchoredIntent({ parsed: seal({ ...build(), cap: '' }) }).failures).includes('INTENT_CAP_MISSING'));
 });
 
 test('the queue transaction hash and consensus time are mandatory', () => {
@@ -104,7 +105,7 @@ const outcomeRecord = (intent, over = {}) => {
 };
 
 test('an outcome cannot be proven against a non-numeric anchored debt', () => {
-  const intent = build({ expectedDebt: 'undefined' });
+  const intent = seal({ ...build(), debt: 'undefined' });
   const record = outcomeRecord(intent);
   const r = verifyOutcomeRecord({
     outcome: JSON.parse(record.contents), intentRecord: { parsed: intent }, repayAt: 1796392958744448897n,
@@ -127,4 +128,11 @@ test('an outcome for a different repaid borrower is rejected', () => {
     records: [record], topicId: TOPIC, payer: PAYER,
   });
   assert.ok(codes(r.failures).includes('OUTCOME_REPAID_BORROWER_DIFFERS_FROM_INTENT'), JSON.stringify(r.failures));
+});
+
+test('the builder refuses a missing debt snapshot', () => {
+  assert.throws(() => build({ expectedDebt: undefined }), /INTENT_DEBT_INVALID/);
+  assert.throws(() => build({ expectedDebt: '' }), /INTENT_DEBT_INVALID/);
+  assert.throws(() => build({ expectedDebt: 'undefined' }), /INTENT_DEBT_INVALID/);
+  assert.throws(() => build({ amount: '3380000x' }), /INTENT_AMOUNT_INVALID/);
 });
