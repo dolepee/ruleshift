@@ -80,9 +80,18 @@ export function createAnalyzeHandler({ extract, chain, allowance, limits = {}, p
         { reservation: { id: reservation.id, counted: true }, billing: 'UNCONFIRMED' });
     }
     if (!extracted?.ok) {
+      // A named upstream failure is reported with its sanitized diagnostic and
+      // its own status code, so an operator can tell 401 from a timeout.
+      if (extracted?.reason === 'MODEL_TRANSPORT') {
+        return fail(502, 'MODEL_TRANSPORT', 'the provider could not be reached', { reservation: { id: reservation.id, counted: true }, billing: 'UNCONFIRMED', diagnostic: extracted.diagnostic ?? null });
+      }
+      if (extracted?.reason === 'MODEL_UPSTREAM_STATUS') {
+        return fail(502, 'MODEL_UPSTREAM_STATUS', 'the provider rejected the request', { reservation: { id: reservation.id, counted: true }, billing: 'UNCONFIRMED', diagnostic: extracted.diagnostic ?? null });
+      }
       return json(200, {
         ok: true, model: { label: extracted?.modelLabel ?? 'unknown', latencyMs: now() - started },
         extraction: null, verification: { status: 'NOT_ATTEMPTED' },
+        diagnostic: extracted?.diagnostic ?? null,
         decision: { verdict: 'REFUSE', reason: extracted?.reason ?? 'EXTRACTION_REFUSED' },
       });
     }
