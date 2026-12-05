@@ -43,8 +43,10 @@ test('a dispatched call never releases its reservation', async () => {
   }))(req({ notice: 'x' }));
   assert.equal(res.status, 504);
   assert.equal(released, 0, 'a charged attempt must not be refunded');
-  assert.deepEqual(bodyOf(res).reservation, { id: 'r', counted: true });
+  assert.deepEqual(bodyOf(res).reservation, { counted: true });
   assert.equal(bodyOf(res).billing, 'UNCONFIRMED', 'no billing evidence means no charged claim');
+  assert.equal(bodyOf(res).code, 'DEPENDENCY_TIMEOUT');
+  assert.ok(bodyOf(res).requestId, 'a correlation id is always returned');
 });
 
 test('schema refusal after dispatch still spends the reservation', async () => {
@@ -99,4 +101,42 @@ test('a chain exception is unavailable, not a verdict', async () => {
   const res = await createAnalyzeHandler(deps({ chain: { read: async () => { throw new Error('rpc down'); } } }))(req({ notice: 'x' }));
   assert.equal(bodyOf(res).verification.reason, 'CHAIN_UNAVAILABLE');
   assert.equal(bodyOf(res).decision.verdict, 'HOLD');
+});
+
+test('a public failure exposes only a category, a status and our correlation id', async () => {
+  const logged = [];
+  const res = await createAnalyzeHandler(deps({
+    log: (event) => logged.push(event),
+    newId: () => 'corr-123',
+    extract: async () => ({ ok: false, reason: 'MODEL_UPSTREAM_STATUS', diagnostic: { kind: 'UPSTREAM_STATUS', status: 401, code: 'invalid_api_key', message: 'bad key bk_secret', requestId: 'upstream-req-9', snippet: '{"error":"bk_secret"}' } }),
+  }))(req({ notice: 'x' }));
+  const body = bodyOf(res);
+  assert.equal(res.status, 502);
+  assert.equal(body.code, 'DEPENDENCY_REJECTED');
+  assert.equal(body.status, undefined, 'no upstream status in the body');
+  assert.equal(body.requestId, 'corr-123');
+  assert.equal(res.headers['x-correlation-id'], 'corr-123');
+  const text = res.body;
+  for (const leak of ['invalid_api_key', 'bk_secret', 'upstream-req-9', '401', 'error']) {
+    assert.ok(!text.includes(leak), `public body must not contain ${leak}`);
+  }
+  assert.equal(logged.length, 1, 'the detail goes to the server log once');
+  assert.equal(logged[0].requestId, 'corr-123');
+  assert.equal(logged[0].diagnostic.status, 401);
+  assert.equal(logged[0].diagnostic.code, 'invalid_api_key');
+});
+
+test('each upstream failure class maps to one fixed category', async () => {
+  const cases = [
+    [{ ok: false, reason: 'MODEL_TRANSPORT', diagnostic: { kind: 'TRANSPORT', aborted: false } }, 'DEPENDENCY_UNREACHABLE'],
+    [{ ok: false, reason: 'MODEL_TRANSPORT', diagnostic: { kind: 'TRANSPORT', aborted: true } }, 'DEPENDENCY_TIMEOUT'],
+    [{ ok: false, reason: 'MODEL_UPSTREAM_STATUS', diagnostic: { kind: 'UPSTREAM_STATUS', status: 500 } }, 'DEPENDENCY_REJECTED'],
+    [{ ok: false, reason: 'MODEL_UPSTREAM_BODY', diagnostic: { kind: 'UPSTREAM_BODY' } }, 'DEPENDENCY_BAD_RESPONSE'],
+    [{ ok: false, reason: 'MODEL_EMPTY_OUTPUT', diagnostic: { kind: 'MODEL_OUTPUT' } }, 'DEPENDENCY_BAD_RESPONSE'],
+  ];
+  for (const [extracted, expected] of cases) {
+    const body = bodyOf(await createAnalyzeHandler(deps({ extract: async () => extracted }))(req({ notice: 'x' })));
+    assert.equal(body.code, expected);
+    assert.equal(body.ok, false);
+  }
 });
