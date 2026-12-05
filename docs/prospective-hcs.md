@@ -38,6 +38,25 @@ Status: offline implementation, deterministic tests, no testnet writes yet.
 
 Expected total under 0.6 HBAR. Recommended ceiling for the authorisation: 1 HBAR.
 
+## Execution and proof are separate
+
+Execution (`src/prospective.mjs`) writes the intent, re-reads guards, pays once and
+persists the hash before waiting. Proof (`src/proof.mjs`) is built from mirror
+records only: the intent bytes on the trusted topic with the trusted payer, the
+repayment record's own calldata and `Repaid` log, the outcome bytes linked to the
+intent digest, and strict order across queue, intent, repayment, outcome and
+activation.
+
+Uncertain sends are `UNKNOWN_SEND` and are reconciled from the mirror, never
+resent. A payment whose record cannot be proven is `PAID_BUT_UNPROVEN`, which says
+the money moved.
+
+## Read-only check that runs today
+
+`node scripts/proof-check.mjs [txHash]` proves the recorded repayment from the
+mirror with no key and no write. Current output: `PROVEN`, at
+1796392958.744448897, amount 3,380,000.
+
 ## Live run blockers
 
 1. An HCS topic in the payer's account, and its topic id.
