@@ -328,3 +328,8 @@ button,.rs-top a,.prooflinks a{transition:border-color 150ms cubic-bezier(.23,1,
 .rs-run-preview p:not(.rs-kicker){margin:0;font-size:.84rem;line-height:1.5;color:var(--rs-ink-2)}
 .rs-run-preview strong{color:var(--rs-ink)}
 .rs-run-preview a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:.84rem;font-weight:600}
+
+.rs-recorded-extraction{width:100%;padding:8px 12px;border:1px solid var(--rs-border-strong);border-radius:5px;background:var(--rs-input)}
+.rs-recorded-extraction summary{cursor:pointer;min-height:32px;display:list-item;align-content:center;font-weight:650}
+.rs-recorded-extraction p{margin:6px 0}
+.rs-recorded-extraction blockquote{margin:8px 0;overflow-wrap:anywhere}

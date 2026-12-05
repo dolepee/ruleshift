@@ -14,23 +14,36 @@ function words(data,count){
 }
 export async function verifyMatchedBalances(fetcher=fetch){
   let id=0;
-  const rpc=async(method,params)=>{
-    const requestId=++id;
-    const res=await fetcher(RPC,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:requestId,method,params}),signal:AbortSignal.timeout(9000)});
-    if(!res.ok)throw new Error('Hedera RPC unavailable');
-    const body=await res.json();if(body.id!==requestId||body.error||typeof body.result!=='string')throw new Error('Historical block read unavailable');
-    return body.result;
-  };
-  const receiptRequest=async()=>{
-    const res=await fetcher(MIRROR+'/contracts/results/'+activation,{signal:AbortSignal.timeout(9000)});
-    if(!res.ok)throw new Error('Hedera activation record unavailable');
+  const json=async(url,options,timeout)=>{
+    let res;
+    try{res=await fetcher(url,{...options,signal:AbortSignal.timeout(timeout)});}
+    catch(e){throw Object.assign(new Error('Hedera read unavailable',{cause:e}),{retryable:true});}
+    if(!res.ok)throw Object.assign(new Error('Hedera read returned HTTP '+res.status),{retryable:[408,429,502,503,504].includes(res.status)||res.status>=500});
     return res.json();
   };
-  const [chain,receipt]=await Promise.all([rpc('eth_chainId',[]),receiptRequest()]);
-  check(chain==='0x128','Unexpected Hedera network');
+  const post=(url,body,timeout)=>json(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},timeout);
+  const rpc=async(method,params)=>{
+    const requestId=++id, body=await post(RPC,{jsonrpc:'2.0',id:requestId,method,params},9000);
+    check(body.id===requestId&&!body.error&&typeof body.result==='string','Historical block read unavailable');
+    return body.result;
+  };
+  let rpcChain;
+  const readCall=async(data,block)=>{
+    try {
+      const body=await post(MIRROR+'/contracts/call',{to:market,data,block:String(block),estimate:false},4500);
+      return body.result;
+    } catch(e) {
+      if(!e.retryable)throw e;
+      rpcChain??=rpc('eth_chainId',[]).then(chain=>check(chain==='0x128','Unexpected Hedera network'));
+      await rpcChain;
+      return rpc('eth_call',[{to:market,data},'0x'+block.toString(16)]);
+    }
+  };
+  const receiptURL=MIRROR+'/contracts/results/'+activation;
+  const receipt=await json(receiptURL,{},4500).catch(e=>{if(!e.retryable)throw e;return json(receiptURL,{},9000);});
   check(receipt.hash?.toLowerCase()===activation&&receipt.to?.toLowerCase()===market&&receipt.contract_id==='0.0.11749944'&&receipt.result==='SUCCESS'&&Number(receipt.block_number)===afterBlock,'Activation record did not match the historical block');
   const read=async(block)=>{
-    const call=data=>rpc('eth_call',[{to:market,data},'0x'+block.toString(16)]);
+    const call=data=>readCall(data,block);
     const arg=a=>a.slice(2).toLowerCase().padStart(64,'0');
     const [lt,...accounts]=await Promise.all([call('0xe4864731'),...borrowers.map(a=>Promise.all([call('0x55f57510'+arg(a)),call('0x6ad9f9df'+arg(a))]))]);
     return {lt:words(lt,1)[0],positions:accounts.map(([pos,hf])=>{const [collateral,debt]=words(pos,2);return {collateral,debt,health:words(hf,1)[0]}})};

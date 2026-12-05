@@ -13,6 +13,12 @@
 <div class="rs-cardhead"><p class="rs-kicker">LATEST HISTORICAL TESTNET RUN</p><span class="rs-pill">Block 43973354</span></div>
 <h2 id="combined-title">One rule change. Two different outcomes.</h2>
 <p>At the same price in a separate test market, both loans started at 1.043496 health. The agent extracted a 72% to 68% cut from the notice, checked it against Hedera and recorded its intent. It repaid 0.0338 test HBAR about 8 minutes before the rule took effect. This is a recorded agent run, not a new model call or payment.</p>
+<details class="rs-recorded-extraction">
+<summary>See the recorded AI extraction</summary>
+<p class="rs-small">The execution agent recorded this exact passage and the extracted <strong>68.00%</strong> threshold in its Hedera intent. That record labels the extraction <code>model+verified</code>. This shows saved output, not a new model call.</p>
+<blockquote>Risk parameter update for the HBAR market: the liquidation threshold will be lowered from 72.00% to 68.00% when the governance timelock on that change elapses.</blockquote>
+<p class="rs-small"><a href="https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/8">Inspect the original HCS intent ↗</a></p>
+</details>
 <div class="rs-values"><div><h3>Protected loan</h3><strong>1.020000</strong><small>Above the 1.00 liquidation line</small></div><div><h3>Untouched loan</h3><strong>0.985524</strong><small>Eligible for liquidation, not liquidated</small></div></div>
 <div class="prooflinks rs-record-timeline" aria-label="Combined run records">
 <a href="https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x605116c3bed802d5bc590033fb53903a962e49e8968d0fdec818ccbcf93a3be0"><span class="rs-tx-step" aria-hidden="true">01</span>Queued 68% rule ↗</a>
