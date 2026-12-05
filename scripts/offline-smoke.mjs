@@ -124,7 +124,7 @@ try {
   // 1. A keyless preflight with the queue transaction bound.
   const ok = await runCli('./prospective-run.mjs', [
     '--decision', decisionPath, '--no-model', '--offline-smoke', '--proposal-tx', queueHash,
-    '--topic', topicId, '--payer', payer,
+    '--topic', topicId, '--payer', payer, '--max-fee-hbar', '1.5',
   ], env);
   const body = JSON.parse(ok.stdout || '{}');
   check(ok.code === 0, `expected exit 0 from the dry run, got ${ok.code}: ${ok.stderr.slice(0, 200)}`);
@@ -133,13 +133,14 @@ try {
   check(body.queue?.at === queueAt, 'the queue consensus time was not carried into the output');
   check(body.intent?.proposal?.txHash === queueHash, 'the intent does not bind the queue transaction');
   check(body.intent?.proposal?.at === queueAt, 'the intent does not bind the queue time');
-  check(body.budget?.totalHbar === '0.9838', `unexpected all-in budget total ${body.budget?.totalHbar}`);
+  check(body.budget?.totalHbar === '1.4338', `unexpected all-in budget total ${body.budget?.totalHbar}`);
   check(body.budget?.payerTotalHbar === '0.7338', `unexpected payer-side budget ${body.budget?.payerTotalHbar}`);
   check(body.modelCalls === 'none (decision file)', `unexpected model call note ${body.modelCalls}`);
 
   // 2. Without the queue transaction there is no authority, only a blocked run.
   const blocked = await runCli('./prospective-run.mjs', [
     '--decision', decisionPath, '--no-model', '--offline-smoke', '--topic', topicId, '--payer', payer,
+    '--max-fee-hbar', '1.5',
   ], env);
   const blockedBody = JSON.parse(blocked.stdout || '{}');
   check(blocked.code === 3, `expected exit 3 without a queue transaction, got ${blocked.code}`);
@@ -149,10 +150,18 @@ try {
   // 3. A caller-supplied timestamp is refused outright.
   const rawStamp = await runCli('./prospective-run.mjs', [
     '--decision', decisionPath, '--no-model', '--offline-smoke', '--proposal-at', queueAt,
-    '--topic', topicId, '--payer', payer,
+    '--topic', topicId, '--payer', payer, '--max-fee-hbar', '1.5',
   ], env);
   check(rawStamp.code === 2, `expected exit 2 for --proposal-at, got ${rawStamp.code}`);
   check(/not authority/.test(rawStamp.stderr), 'the refusal does not explain that the timestamp is not authority');
+
+  // 3b. A 1 HBAR ceiling no longer covers the honest plan; it refuses before any write.
+  const underfunded = await runCli('./prospective-run.mjs', [
+    '--decision', decisionPath, '--no-model', '--offline-smoke', '--proposal-tx', queueHash,
+    '--topic', topicId, '--payer', payer, '--max-fee-hbar', '1',
+  ], env);
+  check(underfunded.code === 2, `expected exit 2 for a 1 HBAR ceiling, got ${underfunded.code}`);
+  check(/1\.4338/.test(underfunded.stderr), 'the refusal does not name the plan total that exceeds the ceiling');
 
   // 4. The read-only resume command on the checked-in rehearsal fixture. It
   //    resolves the activation after the repayment and cannot send anything.

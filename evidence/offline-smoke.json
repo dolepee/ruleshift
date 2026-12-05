@@ -1,31 +1,31 @@
 {
   "status": "PASSED",
-  "ranAt": "2026-12-05T09:44:35.368Z",
+  "ranAt": "2026-12-05T10:17:23.141Z",
   "dryRun": {
     "code": 0,
     "status": "DRY_RUN",
     "budget": {
-      "maxFeeHbar": "1",
+      "maxFeeHbar": "1.5",
       "operatorLines": [
         {
           "name": "topic creation",
-          "hbar": "0.1",
-          "tinybars": "10000000"
+          "hbar": "0.25",
+          "tinybars": "25000000"
         },
         {
           "name": "queue/setup (propose)",
-          "hbar": "0.05",
-          "tinybars": "5000000"
+          "hbar": "0.15",
+          "tinybars": "15000000"
         },
         {
           "name": "debt refresh (setPosition)",
-          "hbar": "0.05",
-          "tinybars": "5000000"
+          "hbar": "0.2",
+          "tinybars": "20000000"
         },
         {
           "name": "activation (activate)",
-          "hbar": "0.05",
-          "tinybars": "5000000"
+          "hbar": "0.1",
+          "tinybars": "10000000"
         }
       ],
       "payerLines": [
@@ -53,23 +53,23 @@
       "lines": [
         {
           "name": "topic creation",
-          "hbar": "0.1",
-          "tinybars": "10000000"
+          "hbar": "0.25",
+          "tinybars": "25000000"
         },
         {
           "name": "queue/setup (propose)",
-          "hbar": "0.05",
-          "tinybars": "5000000"
+          "hbar": "0.15",
+          "tinybars": "15000000"
         },
         {
           "name": "debt refresh (setPosition)",
-          "hbar": "0.05",
-          "tinybars": "5000000"
+          "hbar": "0.2",
+          "tinybars": "20000000"
         },
         {
           "name": "activation (activate)",
-          "hbar": "0.05",
-          "tinybars": "5000000"
+          "hbar": "0.1",
+          "tinybars": "10000000"
         },
         {
           "name": "HCS messages (2)",
@@ -93,15 +93,15 @@
         }
       ],
       "operatorBounds": {
-        "topicCreationHbar": "0.1",
-        "queueSetupHbar": "0.05",
-        "debtRefreshHbar": "0.05",
-        "activationHbar": "0.05"
+        "topicCreationHbar": "0.25",
+        "queueSetupHbar": "0.15",
+        "debtRefreshHbar": "0.2",
+        "activationHbar": "0.1"
       },
-      "operatorTotalHbar": "0.25",
+      "operatorTotalHbar": "0.7",
       "payerTotalHbar": "0.7338",
-      "totalHbar": "0.9838",
-      "remainingHbar": "0.0162",
+      "totalHbar": "1.4338",
+      "remainingHbar": "0.0662",
       "purchase": "none"
     },
     "queue": {
@@ -151,7 +151,7 @@
         "queued": true,
         "used": false
       },
-      "lastDebtRead": 1796463814,
+      "lastDebtRead": 1796465781,
       "ageSeconds": 60,
       "remainingCap": "5000000"
     }

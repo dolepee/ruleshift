@@ -95,4 +95,6 @@ const fixtureReaders = {
 const verdict = await resumeProof({ run, readers: fixtureDir ? fixtureReaders : liveReaders });
 
 console.log(JSON.stringify({ ...verdict, run: { topicId: run.topicId, payer: run.payer, intentSequence: run.intentSequence, repayHash: run.repayHash } }, null, 2));
-process.exit(verdict.status === 'VERIFIED' || verdict.status === 'PENDING_ACTIVATION' ? 0 : 1);
+// 0: VERIFIED or PENDING_ACTIVATION. 1: UNPROVEN. 2: REFUSED (a run file that
+// cannot be resumed, or an attempt to use a send path).
+process.exit(verdict.status === 'VERIFIED' || verdict.status === 'PENDING_ACTIVATION' ? 0 : verdict.status === 'UNPROVEN' ? 1 : 2);

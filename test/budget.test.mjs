@@ -3,16 +3,16 @@ import test from 'node:test';
 import { planBudget, hbarToTinybars, HBAR_TINYBARS, OPERATOR_BOUNDS } from '../src/budget.mjs';
 
 const base = {
-  maxFeeHbar: '1', repayTinybars: '3380000', hcsMessages: 2,
+  maxFeeHbar: '1.5', repayTinybars: '3380000', hcsMessages: 2,
   hcsFeeHbar: '0.05', evmMaxFeeHbar: '0.5', headroomHbar: '0.1',
 };
 
 test('the aggregate includes every planned line, including owner-side setup', () => {
   const b = planBudget(base);
   const total = b.lines.reduce((sum, line) => sum + BigInt(line.tinybars), 0n);
-  assert.equal(total, 98380000n);
-  assert.equal(b.totalHbar, '0.9838');
-  assert.equal(b.operatorTotalHbar, '0.25');
+  assert.equal(total, 143380000n);
+  assert.equal(b.totalHbar, '1.4338');
+  assert.equal(b.operatorTotalHbar, '0.7');
   assert.equal(b.payerTotalHbar, '0.7338');
   assert.equal(b.purchase, 'none');
   assert.deepEqual(b.lines.map((l) => l.name), [
@@ -30,17 +30,42 @@ test('setup is never a silent zero: the default plan carries the published bound
 test('a reuse may plan a smaller owner-side figure, but never above the bound', () => {
   const reuse = planBudget({ ...base, topicSetupHbar: '0', queueSetupHbar: '0.01', debtRefreshHbar: '0.02', activationHbar: '0.02' });
   assert.equal(reuse.totalHbar, '0.7838');
-  assert.throws(() => planBudget({ ...base, topicSetupHbar: '0.11' }), (error) => {
+  assert.throws(() => planBudget({ ...base, topicSetupHbar: '0.26' }), (error) => {
     assert.equal(error.code, 'OPERATOR_COST_UNBOUNDED');
     return true;
   });
-  assert.throws(() => planBudget({ ...base, queueSetupHbar: '0.06' }), /published bound/);
-  assert.throws(() => planBudget({ ...base, debtRefreshHbar: '0.06' }), /published bound/);
-  assert.throws(() => planBudget({ ...base, activationHbar: '0.06' }), /published bound/);
+  assert.throws(() => planBudget({ ...base, queueSetupHbar: '0.16' }), /published bound/);
+  assert.throws(() => planBudget({ ...base, debtRefreshHbar: '0.21' }), /published bound/);
+  assert.throws(() => planBudget({ ...base, activationHbar: '0.11' }), /published bound/);
+});
+
+test('the published bounds cover the charges measured on 2026-12-05', () => {
+  // Charged fees from the frozen testnet attempt: a topic create, a cold
+  // propose, setPosition (73,703 gas) and activate (33,144 gas), all at ~1,980
+  // gwei. A bound below any of these is how a plan passes and a run overruns.
+  const measured = {
+    topicCreationHbar: '0.22300355',
+    queueSetupHbar: '0.13360599',
+    debtRefreshHbar: '0.1392',
+    activationHbar: '0.0626',
+  };
+  for (const [name, charge] of Object.entries(measured)) {
+    assert.ok(Number(OPERATOR_BOUNDS[name]) >= Number(charge), `${name} bound ${OPERATOR_BOUNDS[name]} is below the measured charge ${charge}`);
+  }
+});
+
+test('a 1 HBAR ceiling no longer passes the full-bounds plan', () => {
+  // One clean run measures ~0.73 HBAR today, so 1 HBAR covers the sequence and
+  // nothing else. The full bounds are honest about that and must be refused.
+  assert.throws(() => planBudget({ ...base, maxFeeHbar: '1' }), (error) => {
+    assert.equal(error.code, 'BUDGET_EXCEEDED');
+    return true;
+  });
+  assert.equal(planBudget({ ...base, maxFeeHbar: '1.44' }).totalHbar, '1.4338');
 });
 
 test('the repayment value is part of the all-in ceiling, not outside it', () => {
-  assert.equal(planBudget(base).totalHbar, '0.9838');
+  assert.equal(planBudget(base).totalHbar, '1.4338');
   assert.throws(() => planBudget({ ...base, maxFeeHbar: '0.98' }), /aggregate budget/);
 });
 

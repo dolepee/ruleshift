@@ -19,11 +19,18 @@ export const HBAR_TINYBARS = 100_000_000n;
 // reuse an existing topic or a queued proposal and pass a smaller figure, but
 // it can never plan above these without the bound itself being changed in
 // review.
+//
+// Sized from measured charges, not guesses. On 2026-12-05 Hedera testnet priced
+// gas at ~1,980 gwei: a topic create charged 0.22300355; a cold `propose` used
+// 70,691 gas (0.1336) and a warm one 33,691 (0.0637); `setPosition` needs 73,703
+// gas (0.1392); `activate` used 33,144 (0.0626) and `repay` 71,419. The earlier
+// 0.1/0.05 lines were 2-3x below the real charge, so a run passed the plan and
+// then broke its own budget on the first owner-side write.
 export const OPERATOR_BOUNDS = Object.freeze({
-  topicCreationHbar: '0.1',
-  queueSetupHbar: '0.05',
-  debtRefreshHbar: '0.05',
-  activationHbar: '0.05',
+  topicCreationHbar: '0.25',
+  queueSetupHbar: '0.15',
+  debtRefreshHbar: '0.2',
+  activationHbar: '0.1',
 });
 
 /** Ceiling conversion: a fractional HBAR amount becomes whole tinybars, rounded up. */
@@ -61,10 +68,10 @@ const format = (tiny) => {
  * @param {number} [input.hcsMessages]           HCS messages this run will submit (intent + outcome = 2)
  * @param {string|number} input.hcsFeeHbar       ceiling per HCS message
  * @param {string|number} input.evmMaxFeeHbar    explicit ceiling for the repayment call
- * @param {string|number} [input.topicSetupHbar] allowance for topic creation, default and maximum 0.1
- * @param {string|number} [input.queueSetupHbar] allowance for the queue/propose transaction, default and maximum 0.05
- * @param {string|number} [input.debtRefreshHbar] allowance for the owner's debt refresh (setPosition), default and maximum 0.05
- * @param {string|number} [input.activationHbar] allowance for the activation transaction, default and maximum 0.05
+ * @param {string|number} [input.topicSetupHbar] allowance for topic creation, default and maximum 0.25
+ * @param {string|number} [input.queueSetupHbar] allowance for the queue/propose transaction, default and maximum 0.15
+ * @param {string|number} [input.debtRefreshHbar] allowance for the owner's debt refresh (setPosition), default and maximum 0.2
+ * @param {string|number} [input.activationHbar] allowance for the activation transaction, default and maximum 0.1
  * @param {string|number} input.headroomHbar     explicit contingency, counted in the sum
  */
 export function planBudget({

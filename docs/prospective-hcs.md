@@ -56,15 +56,22 @@ possible as well as what the payer's key spends. Before anything is written,
 
 Owner-side setup, each with a published upper bound:
 
-- topic creation: `--topic-setup-hbar`, default and maximum 0.1 HBAR (0 is
+- topic creation: `--topic-setup-hbar`, default and maximum 0.25 HBAR (0 is
   allowed only when an existing topic is reused);
 - queue/setup: `--queue-setup-hbar`, the owner's `propose` (or the combined
-  `setup`) transaction, default and maximum 0.05 HBAR;
+  `setup`) transaction, default and maximum 0.15 HBAR;
 - debt refresh: `--debt-refresh-hbar`, the owner's `setPosition` call that
   resets `lastDebtRead` before the intent so the 900-second gate can pass,
-  default and maximum 0.05 HBAR;
+  default and maximum 0.2 HBAR;
 - activation: `--activation-hbar`, the owner's later `activate` transaction,
-  default and maximum 0.05 HBAR.
+  default and maximum 0.1 HBAR.
+
+Those bounds are measured, not guessed: on 2026-12-05 testnet gas was priced at
+about 1,980 gwei and the charged fees were 0.22300355 for a topic create, 0.1336
+for a cold `propose`, 0.1392 for `setPosition` (73,703 gas) and 0.0626 for
+`activate` (33,144 gas). The previous 0.1/0.05 lines were two to three times
+below the real charge, which is how a run could pass its preflight and then
+break the budget on the first owner-side write.
 
 Payer-side spend:
 
@@ -81,13 +88,17 @@ On the send path the payer's mirror balance must cover the payer side
 lines are counted in the ceiling but are not held by the payer. Nothing here
 buys or converts HBAR.
 
-At the published defaults the plan is 0.9838 HBAR: 0.25 HBAR of owner-side setup
-(0.1 topic + 0.05 queue + 0.05 refresh + 0.05 activation) and 0.7338 HBAR of
+At the published defaults the plan is 1.4338 HBAR: 0.7 HBAR of owner-side setup
+(0.25 topic + 0.15 queue + 0.2 refresh + 0.1 activation) and 0.7338 HBAR of
 payer-side spend (0.1 messages + 0.0338 repayment + 0.5 EVM maximum + 0.1
-headroom). Against a 1 HBAR ceiling that leaves 0.0162 HBAR; the recommended
-authorisation is 1 HBAR, and any further step is a stop-and-ask, not headroom to
-spend. None of these are measured network charges: they are bounds, and the real
-cost of each call is recorded from its receipt on the run.
+headroom). That is deliberately conservative on the payer side and honest on
+the owner side. A clean run measures about 0.73 HBAR in total today (0.223 topic
++ 0.134 propose + 0.139 refresh + 0.169 repay + 0.002 messages + 0.063
+activation), so a 1 HBAR ceiling covers one clean sequence and nothing else: a
+single retried owner-side write exhausts it. Authorise 1.5 HBAR if a retry must
+be survivable, and treat any further step as a stop-and-ask, not headroom to
+spend. Every line is a bound; the real cost of each call is recorded from its
+receipt on the run.
 
 A reuse is planned explicitly rather than hidden: reusing an existing topic
 sets `--topic-setup-hbar 0`, and a proposal already queued sets
@@ -186,8 +197,13 @@ sample input:
 
 ```
 node scripts/prospective-run.mjs --decision fixtures/decision-sample.json --no-model \
-  --proposal-tx <queue hash> --topic 0.0.999001 --payer 0.0.11726386
+  --max-fee-hbar 1.5 --proposal-tx <queue hash> --topic 0.0.999001 --payer 0.0.11726386
 ```
+
+With a 1 HBAR ceiling the same command now refuses at preflight with the
+breakdown, because the bound plan is 1.4338 HBAR: that is the intended outcome
+after the 2026-12-05 attempt, where a 1 HBAR authorisation was spent on retries
+before the run could finish.
 
 `fixtures/decision-sample.json` is a sample decision, not authority: the queue
 transaction hash still has to be bound from the mirror. The command prints the
