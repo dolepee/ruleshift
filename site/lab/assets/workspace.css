@@ -158,3 +158,16 @@ fieldset{padding:0;border:0;margin:10px 0}
   .rs-matrix{grid-template-columns:minmax(0,1fr)}
   .rs-intake textarea{min-height:75px}
 }
+@media(max-width:520px){
+  main:has(#notice-summary:not([hidden])) .rs-pagehead{padding:10px 0}
+  main:has(#notice-summary:not([hidden])) .rs-pagehead h1{font-size:1.55rem;margin:4px 0 2px}
+  main:has(#notice-summary:not([hidden])) .rs-pagehead .rs-lead{display:none}
+  .rs-intake:has(#notice-summary:not([hidden])){padding-block:3px}
+  .rs-summary{flex-wrap:nowrap;font-size:.71rem;line-height:1.35}
+  .rs-summary button{flex:none}
+  .rs-verdict,.rs-result{font-size:.86rem}
+  .rs-verdict .rs-values,.rs-result .rs-values{margin-top:8px}
+  .rs-verdict .rs-values>div,.rs-result .rs-values>div{padding:6px 8px}
+  .rs-verdict blockquote{font-size:.79rem;margin-top:8px}
+  .rs-gauge-head{padding-top:8px}
+}
