@@ -1,3 +1,5 @@
 node_modules/
 .env
 *.key
+tmp/
+evidence/prospective-store.jsonl

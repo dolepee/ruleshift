@@ -1,0 +1,11 @@
+{
+  "proposal": {
+    "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+    "value": "6900",
+    "eta": "1796472423",
+    "txHash": "0x19d5fb595f64af277904ee85aab1579db6184439add8bac34092223e36f70284",
+    "at": "1796471524.374705296"
+  },
+  "setPositionHash": "0x76bc95095cb5249d433b9d2b6f12ddb990dbafa7ac84abcde7e16a1be4523f38",
+  "borrower": "0xD18249666507496180111341c7a27d5F33160f3E"
+}

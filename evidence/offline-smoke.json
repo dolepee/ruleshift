@@ -1,0 +1,176 @@
+{
+  "status": "PASSED",
+  "ranAt": "2026-12-05T11:48:05.099Z",
+  "dryRun": {
+    "code": 0,
+    "status": "DRY_RUN",
+    "budget": {
+      "maxFeeHbar": "1.5",
+      "operatorLines": [
+        {
+          "name": "topic creation",
+          "hbar": "0.25",
+          "tinybars": "25000000"
+        },
+        {
+          "name": "queue/setup (propose)",
+          "hbar": "0.15",
+          "tinybars": "15000000"
+        },
+        {
+          "name": "debt refresh (setPosition)",
+          "hbar": "0.2",
+          "tinybars": "20000000"
+        },
+        {
+          "name": "activation (activate)",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        }
+      ],
+      "payerLines": [
+        {
+          "name": "HCS messages (2)",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        },
+        {
+          "name": "repayment value",
+          "hbar": "0.0338",
+          "tinybars": "3380000"
+        },
+        {
+          "name": "EVM maximum fee",
+          "hbar": "0.5",
+          "tinybars": "50000000"
+        },
+        {
+          "name": "headroom",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        }
+      ],
+      "lines": [
+        {
+          "name": "topic creation",
+          "hbar": "0.25",
+          "tinybars": "25000000"
+        },
+        {
+          "name": "queue/setup (propose)",
+          "hbar": "0.15",
+          "tinybars": "15000000"
+        },
+        {
+          "name": "debt refresh (setPosition)",
+          "hbar": "0.2",
+          "tinybars": "20000000"
+        },
+        {
+          "name": "activation (activate)",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        },
+        {
+          "name": "HCS messages (2)",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        },
+        {
+          "name": "repayment value",
+          "hbar": "0.0338",
+          "tinybars": "3380000"
+        },
+        {
+          "name": "EVM maximum fee",
+          "hbar": "0.5",
+          "tinybars": "50000000"
+        },
+        {
+          "name": "headroom",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        }
+      ],
+      "operatorBounds": {
+        "topicCreationHbar": "0.25",
+        "queueSetupHbar": "0.15",
+        "debtRefreshHbar": "0.2",
+        "activationHbar": "0.1"
+      },
+      "operatorTotalHbar": "0.7",
+      "payerTotalHbar": "0.7338",
+      "totalHbar": "1.4338",
+      "remainingHbar": "0.0662",
+      "purchase": "none"
+    },
+    "queue": {
+      "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+      "value": "6800",
+      "eta": "1796393084",
+      "txHash": "0xabababababababababababababababababababababababababababababababab",
+      "at": "1796392934.828881153"
+    },
+    "intent": {
+      "v": 1,
+      "kind": "INTENT",
+      "network": "hedera-testnet",
+      "topicId": "0.0.999001",
+      "submitter": "0.0.11726386",
+      "market": "HBAR",
+      "contractId": "0.0.11729190",
+      "contractEvm": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+      "borrower": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+      "proposal": {
+        "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+        "value": "6800",
+        "eta": "1796393084",
+        "txHash": "0xabababababababababababababababababababababababababababababababab",
+        "at": "1796392934.828881153"
+      },
+      "debt": "96620000",
+      "amount": "3380000",
+      "cap": "5000000",
+      "decision": {
+        "verdict": "REPAY",
+        "reason": "QUEUED_THREAT_WITHIN_CAP",
+        "targetHfBps": 10200
+      },
+      "noticeHash": "aa11",
+      "createdAt": "2026-12-05T07:00:00Z",
+      "nonce": "sample-1",
+      "digest": "7651d29ebd98b53583dfa8c8d62f3c3809af3c72248bc583d0b2f5c5355b4824"
+    },
+    "guards": {
+      "ok": true,
+      "debt": "96620000",
+      "proposal": {
+        "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+        "value": "6800",
+        "eta": "1796393084",
+        "queued": true,
+        "used": false
+      },
+      "lastDebtRead": 1796471223,
+      "ageSeconds": 60,
+      "remainingCap": "5000000"
+    }
+  },
+  "withoutQueue": {
+    "code": 3,
+    "status": "DRY_RUN_BLOCKED",
+    "blockedBy": "the queue transaction hash is required (--proposal-tx)"
+  },
+  "rawTimestamp": {
+    "code": 2,
+    "refused": "{\"status\":\"REFUSED\",\"reason\":\"--proposal-at is not authority; pass --proposal-tx <queue transaction hash>\"}"
+  },
+  "resume": {
+    "code": 0,
+    "status": "VERIFIED",
+    "repayAt": "1796400120.500000000",
+    "activationAt": "1796400300.750000000",
+    "amount": "3380000"
+  },
+  "failures": []
+}

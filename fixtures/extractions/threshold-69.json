@@ -1,0 +1,9 @@
+{
+  "market": "HBAR",
+  "asset": "HBAR",
+  "parameter": "liquidationThresholdBps",
+  "oldValue": 6800,
+  "newValue": 6900,
+  "effectiveTime": null,
+  "sourcePassage": "Governance moves the liquidation threshold from 68% to 69%"
+}

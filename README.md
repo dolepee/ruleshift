@@ -6,10 +6,11 @@ A lending market can make a healthy loan eligible for liquidation without a pric
 
 ## Judge walkthrough
 
-1. Open [Verify Hedera records](https://ruleshift.dolepee.com/#proof). No account, wallet, API key or test funds needed.
-2. Click **Verify Hedera records**. The verifier checks the queue, the exact payment and activation on Hedera testnet.
-3. Compare with the separate **HOLD** case: a proposal to change origination LTV, which applies to new loans. The recorded HOLD has no linked payment.
-4. Try an independent notice in the [read-only checker](https://ruleshift.dolepee.com/analyze/). This is not a live repayment console.
+1. `npm install` then `npm test`. Everything runs locally: 187 tests, no keys, no network, no testnet spend, no model call — tests use a fixture-backed adapter.
+2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local --fixture-model fixtures/extractions/threshold-68.json` — keyless full pass: recorded extraction, rules, queue read, decision, payment on an in-process chain. Drop `--fixture-model` to call a real model instead, which needs a model key.
+3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json --fixture-model fixtures/extractions/origination-60.json --fixture-model fixtures/extractions/origination-60.json` — the no-payment case, keyless.
+4. `npm run smoke:offline` runs the prospective runner against loopback mirror and RPC servers, `npm run simulate:full` drives the real send path on an in-process chain to `VERIFIED` and re-checks it with the read-only verifier, and `npm run demo:resume` replays a checked-in run read-only to `VERIFIED`; none reads a key or sends anything. `docs/prospective-hcs.md` has the detail. `npm run verify:live` is a read-only strict check of the 2026-12-05 live run and reports **PARTIAL** by design: a real repayment whose anchored intent has no usable debt or queue binding. It is historical timestamping evidence, not full prospective proof, and is kept separate from the original matched proof.
+5. Read `evidence/matrix.md` for the eleven cases and the command behind each, then `evidence/export-repay.json` and `evidence/export-hold.json` for the recorded run.
 
 | Recorded demonstration | Result |
 | --- | --- |
@@ -18,6 +19,16 @@ A lending market can make a healthy loan eligible for liquidation without a pric
 | Matched control | Untouched; final health 0.985524, eligible for liquidation but not liquidated |
 
 [Queue](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xeee90425b5061537b49896180c59847cab02ec22541d1786e3db4053d49cc959) · [Payment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4) · [Activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26) · [Origination proposal](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x119179b72a64797d8f2c87309326b2de1a6443d34cc98e59e12ab8ef3b7c6cec).
+
+| Step | Model key | Wallet key | Network |
+|------|-----------|------------|---------|
+| `npm test` | no (fixture-backed) | no | no |
+| `npm run simulate:full` | no | no | no (in-process chain) |
+| `--target local --fixture-model <file>` | no | no | no |
+| `--target local` (real model) | yes | no | model endpoint only |
+| `--target testnet` (read-only, real model) | yes | no | testnet RPC and model endpoint |
+| `--target testnet --send` | yes, unless `--fixture-model` | `AGENT_KEY` | testnet RPC |
+| The public site | no | no | testnet RPC in the browser |
 
 ## HCS bonus: timestamped repayment intent
 
