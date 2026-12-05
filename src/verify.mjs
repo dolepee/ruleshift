@@ -111,6 +111,8 @@ export function verifyReceipt(receipt, evidence) {
     const aAt = recordChecks(evidence.activation, evidence.contractId, 'ACTIVATION', failures);
     if (evidence.activation) {
       if (!eq(evidence.activation.calldata?.key, receipt.queue.proposalId)) fail('ACTIVATION_KEY_MISMATCH', evidence.activation.calldata);
+      // The indexed key in the event must be the same proposal, not merely present.
+      if (!eq(evidence.activation.log?.key, receipt.queue.proposalId)) fail('ACTIVATION_LOG_KEY_MISMATCH', evidence.activation.log);
       if (!eq(evidence.activation.log?.value, receipt.queue.value)) fail('ACTIVATION_VALUE_MISMATCH', evidence.activation.log);
     }
 

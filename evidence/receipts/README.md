@@ -35,30 +35,54 @@ What it cannot prove: that no other actor sent a transaction, that the queue was
 never executed later, or that the agent did not decide differently elsewhere. A
 HOLD receipt is evidence of inaction at a moment, not proof of universal inaction.
 
-## What the verifier actually checks (v2)
+## What the verifier actually checks (v3)
+
+Records are fetched from Hedera mirror contract results by exact hash, and gated
+before anything is parsed into evidence:
+
+- returned `hash` equals the requested hash, so the request is never copied into
+  the evidence as if it were the answer;
+- `result` is `SUCCESS`;
+- `to` is the market's EVM address, and every log's `contract_id` and `address`
+  are the market's;
+- the decoded call is the expected function (`propose`, `repay`, `activate`) and
+  the expected event (`Proposed`, `Repaid`, `Activated`) is present.
+
+Then, per receipt:
 
 - digest integrity, explicitly labelled as integrity and not authentication;
 - the notice hash;
-- contract and network against the configured market;
-- the governance record: for REPAY the queue tuple is certified by the contract's
-  own guard, because `repay` reverts unless the stored proposal value and ETA match
-  exactly, so a successful payment certifies the tuple it names; for HOLD the live
-  unused tuple is read from the market;
-- the payment transaction: success, sent to the exact market, calldata decoding to
-  (borrower, proposal key, expected debt, expected value, expected ETA) all matching
-  the receipt and the loan;
-- value in the right unit: tinybars x 1e10 equals the transaction value;
-- the `Repaid` event from the same transaction, matching borrower and amount;
-- the `Activated` record, with consensus order payment before activation;
-- recomputed arithmetic: required repayment equals amount paid, protected loan at
-  or above 1.0, control loan below 1.0, and the protected counterfactual identical
-  to the control, so the payment is the only difference;
-- fail-closed on any missing evidence.
+- contract id and network against the configured market;
+- proposal record: calldata key, value and ETA, and the `Proposed` log's key,
+  value and ETA, all equal to the receipt's queue;
+- payment record: calldata decoding to borrower, proposal key, expected debt,
+  expected value and expected ETA, all matching the receipt and the loan; the
+  `Repaid` log matching borrower and amount; the record's `amount` equal to the
+  receipt's outcome amount; and `debtBefore - amount` equal to the displayed
+  `debtAfter`;
+- activation record: calldata key, indexed log key and log value equal to the
+  queue;
+- order: strict decimal consensus timestamps, proposal < payment < activation,
+  compared as integers; an absent or malformed stamp is a rejection;
+- the receipt's `outcome.txHash` must be the checked payment record, not any
+  other transaction;
+- matched control recomputed from numbers, not asserted: identical loans before,
+  required repayment equal to amount paid, control below 1.0, protected at or
+  above 1.0.
 
-Not independently verifiable from public data today: the exact `Proposed` log for
-the queue the payment consumed, because the public RPC caps `eth_getLogs` ranges
-and the mirror node does not expose the call data. The guard argument above
-covers it, and is labelled as such.
+Status is honest about provenance. `VERIFIED` requires the control's numbers to
+come from a historical chain read. While they come from the published export the
+result is `VERIFIED_PARTIAL`, with a note saying so. Archival reads are not
+available on the public endpoints; the label carries that instead of pretending.
+
+## HOLD
+
+HOLD is checked against the fixed origination key, the reason
+`ORIGINATION_ONLY_CHANGE` and an amount of zero; a HOLD naming anything else is
+rejected. It verifies that a `Proposed` record exists from this market for that
+key, value and ETA, and that the receipt carries no linked payment. It does not
+verify when the decision was made, that the agent read that state, that no other
+actor sent a transaction, or that the queue was never executed later.
 
 ## Limits of any retrospective receipt
 
