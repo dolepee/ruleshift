@@ -1,6 +1,8 @@
 // Deterministic decision engine. The language model extracts a notice; this
 // module decides. Nothing here can be talked into spending by a convincing memo.
 
+import { capShortfall } from './shortfall.mjs';
+
 export const REPAY = 'REPAY';
 export const HOLD = 'HOLD';
 export const ESCALATE = 'ESCALATE';
@@ -65,7 +67,18 @@ export function decide({ notice, onchain, position, policy }) {
   }
 
   if (minRepay > policy.maxRepayCap) {
-    return { verdict: ESCALATE, reason: 'ABOVE_CAP', minRepay: minRepay.toString(), cap: policy.maxRepayCap.toString() };
+    // Advisory only: the verdict and the send path are unchanged. A human can see
+    // what the cap buys, where it runs out, and that nothing is executed partially.
+    const advisory = policy.consumed !== undefined
+      ? capShortfall({
+        collateral, debt, nextLtBps: nextLt, capTinybars: policy.maxRepayCap,
+        consumedTinybars: policy.consumed, targetHfBps: targetHf,
+      })
+      : capShortfall({ collateral, debt, nextLtBps: nextLt, capTinybars: policy.maxRepayCap, targetHfBps: targetHf });
+    return {
+      verdict: ESCALATE, reason: 'ABOVE_CAP', minRepay: minRepay.toString(),
+      cap: policy.maxRepayCap.toString(), advisory,
+    };
   }
 
   return { verdict: REPAY, reason: 'QUEUED_THREAT_WITHIN_CAP', minRepay: minRepay.toString(), hfAfter: hfAfter?.toString() ?? null };
