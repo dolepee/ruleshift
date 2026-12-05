@@ -7,6 +7,7 @@
 <meta name="description" content="Check a public lending rule against the queue on RuleShift’s Hedera test market.">
 <title>Check a lending rule | RuleShift</title>
 <link rel="stylesheet" href="/lab/assets/decision.css">
+<link rel="stylesheet" href="/lab/assets/impact.css">
 <script type="module" src="/lab/assets/decision.mjs"></script>
 </head>
 <body>
@@ -16,26 +17,44 @@
 <a href="/analyze/" aria-current="page">Check notice</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/">Replay</a>
 </nav></header>
 <main id="main" class="shell">
-<div class="pagehead"><p class="kicker"><span></span> HEDERA TEST MARKET</p><h1>Check a lending rule</h1><p>See whether a public notice matches the queue and can affect existing loans.</p></div>
-<section class="work" aria-label="Notice check">
+<div class="pagehead"><div><p class="kicker"><span></span> HEDERA TESTNET / LENDING RISK</p><h1>Position impact</h1><p>See what a rule change does to loan health, even when the price stays still.</p></div><a class="market-link" href="/evidence/">Test market evidence <span aria-hidden="true">↗</span></a></div>
+<div class="desk">
+<section class="work" aria-label="Notice verification">
 <form id="notice-form">
-<div class="formhead"><label for="notice">Governance notice</label><button type="button" class="textbtn" id="example">Use example</button></div>
-<textarea id="notice" name="notice" maxlength="1600" rows="3" required aria-describedby="input-note" placeholder="Paste the notice here…"></textarea>
+<p class="kicker desk-label">01 / NOTICE VERIFICATION</p>
+<div class="formhead"><label for="notice">Governance notice</label><span class="examples"><span>Examples:</span><button type="button" class="textbtn" id="example" aria-label="Use 68 percent example">68%</button><button type="button" class="textbtn" id="example69" aria-label="Use 69 percent example">69%</button></span></div>
+<textarea id="notice" name="notice" maxlength="1600" rows="4" required aria-describedby="input-note" placeholder="Paste the notice here…"></textarea>
 <div class="formfoot"><button type="submit" class="primary" disabled>Check notice <span aria-hidden="true">↗</span></button><a href="/check/" id="fallback">Check without AI</a></div>
-<p id="input-note">Public notices only. Text is sent to an AI model. This check never signs or moves funds.</p>
+<p id="input-note">Public notices only. Text is sent to an AI model. No funds move.</p>
 </form>
 <section class="verdict" id="result" aria-labelledby="result-title" data-tone="neutral" hidden>
 <p class="kicker" id="result-label"></p>
 <h2 id="result-title" tabindex="-1"></h2>
 <p id="result-reason"></p>
 <div class="facts" id="facts" hidden>
-<div><h3>From your notice</h3><p id="proposal" class="figure"></p><blockquote id="quote"></blockquote></div>
+<div><h3>From your notice</h3><p id="proposal" class="figure"></p></div>
 <div><h3>On Hedera</h3><p id="chain" class="figure"></p><p id="block" class="meta"></p></div>
+<blockquote id="quote"></blockquote>
 </div>
 <p id="result-next" hidden><a href="/check/" id="recovery">Check without AI</a></p>
 </section>
 <p id="announcement" class="sr" role="status" aria-atomic="true"></p>
 </section>
+<section class="impact" aria-labelledby="impact-title">
+<div class="impact-head"><p class="kicker" id="impact-source">02 / RECORDED HEDERA RUN</p><h2 id="impact-title">Same price. Different outcomes.</h2><p id="impact-note">Both loans started healthy. The queued liquidation threshold changed from 72% to 68%.</p></div>
+<div id="impact-chart">
+<svg id="impact-svg" viewBox="0 0 500 208" role="img" aria-labelledby="impact-svg-title"><title id="impact-svg-title">Recorded loan health before and after the rule change</title>
+<g class="chart-grid"><path d="M44 31H477M44 69H477M44 107H477M44 145H477M44 183H477M77 15V183M442 15V183" /><text x="1" y="35">1.08</text><text x="1" y="73">1.04</text><text x="1" y="111">1.00</text><text x="1" y="149">0.96</text></g>
+<path class="chart-floor" d="M44 107H477"/><text class="chart-label" x="240" y="100" text-anchor="middle">LIQUIDATION LINE</text>
+<path class="chart-good" d="M77 66H253L442 88"/><path class="chart-bad" d="M77 66H253L442 121"/><circle class="chart-start" cx="77" cy="66" r="5"/><circle class="chart-good-dot" cx="442" cy="88" r="5"/><circle class="chart-bad-dot" cx="442" cy="121" r="5"/>
+<text class="chart-label" x="77" y="201" text-anchor="middle">BEFORE / 72%</text><text class="chart-label" x="442" y="201" text-anchor="middle">AFTER / 68%</text></svg>
+<dl class="impact-metrics"><div><dt id="metric-a-label">Untouched loan</dt><dd id="metric-a">0.9855</dd><small id="metric-a-note">Eligible for liquidation</small></div><div><dt id="metric-b-label">Protected loan</dt><dd id="metric-b">1.0200</dd><small id="metric-b-note">0.0338 test HBAR repaid</small></div></dl>
+</div>
+<div id="impact-empty" hidden><p>No projection from this notice.</p><span>RuleShift only compares a threshold after it finds an exact queued match.</span></div>
+<details id="assumptions" hidden><summary>Change example assumptions</summary><div class="assumption-fields"><label for="collateral">Collateral value<input id="collateral" type="number" inputmode="decimal" min="0.01" max="1000000" step="any" value="1.45"></label><label for="debt">Debt value<input id="debt" type="number" inputmode="decimal" min="0.01" max="1000000" step="any" value="1"></label><label for="baseline">Baseline threshold (%)<input id="baseline" type="number" inputmode="decimal" min="0" max="100" step="any" value="72"></label></div><p>Values are in the same units at a fixed price. The baseline is an assumption, not a live read.</p></details>
+<div class="impact-foot"><span id="impact-disclosure">Recorded testnet result · Not a live position</span><a href="/replay/">See the repayment <span aria-hidden="true">↗</span></a></div>
+</section>
+</div>
 <section class="links" aria-label="More tools">
 <a href="/compare/"><b>Compare options <span aria-hidden="true">↗</span></b><small>Simulation · No funds move</small></a>
 <a href="/evidence/"><b>Verify receipts <span aria-hidden="true">↗</span></b><small>Historical evidence · Earlier transactions</small></a>
