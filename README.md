@@ -6,18 +6,18 @@ If you borrow against crypto, a change in lending rules can put your loan at ris
 
 ## Check a rule before it affects your loan
 
-**Current release:** [Open RuleShift](https://ruleshift-analyze-preview.qdworld001.workers.dev/) · [Matching source branch](https://github.com/dolepee/ruleshift/tree/website/borrower-flow). The older custom domain is not the release URL for this build.
+**Current release:** [Open RuleShift](https://ruleshift.dolepee.com/) · [Matching source branch](https://github.com/dolepee/ruleshift/tree/website/borrower-flow).
 
 1. Use Check to paste a public notice. The sample buttons select Browser rules and do not use the model. Choose AI extraction for unfamiliar wording; its allowance is shared.
 2. Check the extracted value against the queue for the RuleShift Hedera test market. If the extracted clause states a starting liquidation threshold, it is compared with the block’s active threshold. A match does not authenticate the notice or authorize spending. A stale result can be rechecked without calling AI again.
-3. Model a sample loan and [compare protection options](https://ruleshift-analyze-preview.qdworld001.workers.dev/compare/). These are simulations, not a trade or a transaction.
-4. Open [Receipts](https://ruleshift-analyze-preview.qdworld001.workers.dev/evidence/#combined-title) for the actual testnet repayment and [Replay](https://ruleshift-analyze-preview.qdworld001.workers.dev/replay/) for the earlier walkthrough. The live checker’s market and the combined proof’s isolated market are separate.
+3. Model a sample loan and [compare protection options](https://ruleshift.dolepee.com/compare/). These are simulations, not a trade or a transaction.
+4. Open [Receipts](https://ruleshift.dolepee.com/evidence/#combined-title) for the actual testnet repayment and [Replay](https://ruleshift.dolepee.com/replay/) for the earlier walkthrough. The live checker’s market and the combined proof’s isolated market are separate.
 
 **Who signs?** The borrower does not connect a wallet to analyze a notice. In the recorded testnet repayment, RuleShift’s designated agent signed and paid from its funded testnet wallet. This release cannot connect a borrower wallet, add collateral, or route a swap.
 
 ## Proven on Hedera testnet
 
-**Latest combined run.** Two matched loans in a separate test market began at **1.043496**. HCS recorded intent about **37 seconds** before a **0.0338 test HBAR** repayment. The 68% threshold activated about **8 minutes 15 seconds** after payment. At the same activation block **43973354**, the protected loan was **1.020000** and the untouched loan **0.985524**. The [latest Receipts card](https://ruleshift-analyze-preview.qdworld001.workers.dev/evidence/#combined-title) verifies both historical loan balances; `node scripts/verify-matched-balances.mjs` runs the same read-only check. The untouched loan became eligible for liquidation but was not liquidated.
+**Latest combined run.** Two matched loans in a separate test market began at **1.043496**. HCS recorded intent about **37 seconds** before a **0.0338 test HBAR** repayment. The 68% threshold activated about **8 minutes 15 seconds** after payment. At the same activation block **43973354**, the protected loan was **1.020000** and the untouched loan **0.985524**. The [latest Receipts card](https://ruleshift.dolepee.com/evidence/#combined-title) verifies both historical loan balances; `node scripts/verify-matched-balances.mjs` runs the same read-only check. The untouched loan became eligible for liquidation but was not liquidated.
 
 [Intent · 8](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/8) · [Payment](https://hashscan.io/testnet/transaction/0x87b8aac3b33608a39ec3195e0729303bc0311e00ea6bf53611d796e5c1dbcfe3) · [Outcome · 9](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/9) · [Activation](https://hashscan.io/testnet/transaction/0xedee08b092eb7f1da9565cc98456d678aaa4a38c021455181db299c51f9a73cb).
 
@@ -85,6 +85,10 @@ The model extracts the change from the notice. The rules check the extraction ag
 ## Evidence limits
 
 This is a purpose-built Hedera test market, not a production lending protocol. The earlier replay’s recorded control uses an exported snapshot, not an independently verified archival read. The linked repayment is real and precedes activation; the historical receipt does not establish when the agent decided. HOLD verifies the distinct origination proposal and absence of a linked payment in the receipt, not the absence of all other transactions. The control was not liquidated. The cap is configured on the test market, not a separate allowance set by each borrower.
+
+## Production deployment
+
+The public site runs on the existing Cloudflare Pages project at `ruleshift.dolepee.com`. The Pages Function forwards only `/api/analyze` to the existing analyzer Worker through one service binding; that Worker keeps the same shared allowance. Pages hosts source-pinned static assets staged by `node scripts/prepare-pages.mjs`. Alternate public entry URLs redirect to the custom domain.
 
 ## License
 

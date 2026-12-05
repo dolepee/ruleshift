@@ -1,0 +1,8 @@
+# Existing Cloudflare Pages project attached to ruleshift.dolepee.com.
+name = "ruleshift"
+pages_build_output_dir = "./.ruleshift-pages"
+compatibility_date = "2026-11-01"
+
+[[services]]
+binding = "RULESHIFT_ANALYZER"
+service = "ruleshift-analyze-preview"

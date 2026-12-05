@@ -11,6 +11,7 @@
 import { createAnalyzeHandler } from './analyze.mjs';
 import { createModelAdapter } from './provider.mjs';
 import { readChain } from './chain-lite.mjs';
+import { RELEASE_HOST, canonicalRedirect } from './release-host.mjs';
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
@@ -18,7 +19,9 @@ const json = (status, body) => new Response(JSON.stringify(body), {
 
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname !== '/api/analyze') return json(404, { ok: false, code: 'NOT_FOUND', message: 'only POST /api/analyze exists' });
+    const url = new URL(request.url);
+    if (env.CANONICAL_RELEASE === '1' && url.hostname !== RELEASE_HOST) return canonicalRedirect(request);
+    if (url.pathname !== '/api/analyze') return json(404, { ok: false, code: 'NOT_FOUND', message: 'only POST /api/analyze exists' });
 
     if (env.ENABLE_PROVIDER !== '1') return json(503, { ok: false, code: 'PROVIDER_DISABLED', message: 'Live AI is not enabled in this preview. Use the recorded evidence or the browser rules checker.' });
     const configErrors = [];
