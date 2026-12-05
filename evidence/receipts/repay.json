@@ -38,7 +38,7 @@
     "targetHfBps": 10200
   },
   "observed": {
-    "readAt": "2026-12-05T05:38:58.802Z",
+    "readAt": "2026-12-05T05:50:54.287Z",
     "source": "mirror contract results"
   },
   "outcome": {
@@ -48,5 +48,5 @@
     "hfAfter": "1020000000000000000"
   },
   "v": 1,
-  "digest": "e4b145094193f1f1a3a79865537f4f236b1143845cf728bd5be0a985d51593d9"
+  "digest": "7d917d6dd65aa36d655292a7bd1d1f57db9d0e1d6184c509307a2870747db46a"
 }

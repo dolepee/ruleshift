@@ -21,10 +21,22 @@ const ACTIVATION = repayExport.receipts.activationTx;
 const PROPOSAL = '0xeee90425b5061537b49896180c59847cab02ec22541d1786e3db4053d49cc959';
 const HOLD_PROPOSAL = '0x119179b72a64797d8f2c87309326b2de1a6443d34cc98e59e12ab8ef3b7c6cec';
 
-async function record(hash) {
+class RecordGateError extends Error {}
+
+async function record(hash, expect) {
   const res = await fetch(`${MIRROR}/api/v1/contracts/results/${hash}`);
-  if (!res.ok) throw new Error(`mirror ${res.status} for ${hash}`);
+  if (!res.ok) throw new RecordGateError(`mirror ${res.status} for ${hash}`);
   const r = await res.json();
+
+  // Raw-record gates: this is the record we asked for, it succeeded, it targeted
+  // our market, and it is the call and event we expect.
+  if (String(r.hash).toLowerCase() !== String(hash).toLowerCase()) throw new RecordGateError(`hash mismatch for ${hash}`);
+  if (r.result !== 'SUCCESS') throw new RecordGateError(`result ${r.result} for ${hash}`);
+  if (String(r.to).toLowerCase() !== MARKET_EVM.toLowerCase()) throw new RecordGateError(`wrong target ${r.to} for ${hash}`);
+  for (const l of r.logs ?? []) {
+    if (l.contract_id !== MARKET_ID) throw new RecordGateError(`log emitter ${l.contract_id} for ${hash}`);
+    if (String(l.address).toLowerCase() !== MARKET_EVM.toLowerCase()) throw new RecordGateError(`log address ${l.address} for ${hash}`);
+  }
   const fp = r.function_parameters ? (r.function_parameters.startsWith('0x') ? r.function_parameters : '0x' + r.function_parameters) : null;
   const calldata = fp ? iface.parseTransaction({ data: fp }) : null;
   const events = (r.logs ?? []).map((l) => {
@@ -33,13 +45,16 @@ async function record(hash) {
       return iface.parseLog({ topics: l.topics, data });
     } catch { return null; }
   }).filter(Boolean);
-  return { raw: r, hash, contractId: r.contract_id, timestamp: r.timestamp, amount: r.amount, calldata, events };
+  if (expect?.fn && calldata?.name !== expect.fn) throw new RecordGateError(`expected ${expect.fn}, got ${calldata?.name} for ${hash}`);
+  if (expect?.event && !events.some((e) => e.name === expect.event)) throw new RecordGateError(`expected event ${expect.event} for ${hash}`);
+
+  return { raw: r, hash: r.hash, contractId: r.contract_id, timestamp: r.timestamp, amount: r.amount, calldata, events };
 }
 
-const proposal = await record(PROPOSAL);
-const pay = await record(PAY);
-const activation = await record(ACTIVATION);
-const holdProposal = await record(HOLD_PROPOSAL);
+const proposal = await record(PROPOSAL, { fn: 'propose', event: 'Proposed' });
+const pay = await record(PAY, { fn: 'repay', event: 'Repaid' });
+const activation = await record(ACTIVATION, { fn: 'activate', event: 'Activated' });
+const holdProposal = await record(HOLD_PROPOSAL, { fn: 'propose', event: 'Proposed' });
 
 const proposedLog = (rec) => rec.events.find((e) => e.name === 'Proposed');
 const repaidLog = (rec) => rec.events.find((e) => e.name === 'Repaid');

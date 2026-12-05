@@ -30,10 +30,10 @@
     "amount": "0"
   },
   "observed": {
-    "readAt": "2026-12-05T05:38:58.802Z",
+    "readAt": "2026-12-05T05:50:54.288Z",
     "source": "mirror contract results"
   },
   "outcome": null,
   "v": 1,
-  "digest": "5ccdd634f612cec680358c030a0e3e14a3d7159b5d7a630fbbdf2c664280d9e5"
+  "digest": "63267b9d89010f0d6a1ad70e739b45671f4b924d3b89cd104f1dcba1dc570647"
 }

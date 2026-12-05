@@ -96,6 +96,10 @@ export function verifyReceipt(receipt, evidence) {
       if (!eq(c.expectedDebt, receipt.position.debt)) fail('REPAY_DEBT_MISMATCH', { got: c.expectedDebt });
       if (!eq(r.amount, receipt.outcome.amount)) fail('REPAY_AMOUNT_MISMATCH', { paid: r.amount, claimed: receipt.outcome.amount });
 
+      // The displayed debt must follow from the amount the record shows.
+      const derived = (BigInt(receipt.position.debt) - BigInt(receipt.outcome.amount)).toString();
+      if (!eq(derived, receipt.outcome.debtAfter)) fail('DEBT_ARITHMETIC_MISMATCH', { derived, claimed: receipt.outcome.debtAfter });
+
       const l = r.log;
       if (!l) fail('REPAID_LOG_MISSING');
       else {
@@ -146,7 +150,13 @@ export function verifyReceipt(receipt, evidence) {
   if (receipt.kind !== 'HOLD') fail('UNKNOWN_KIND', { kind: receipt.kind });
   if (receipt.outcome !== null) fail('HOLD_HAS_OUTCOME');
   if (evidence.repay) fail('HOLD_HAS_CHAIN_PAYMENT');
-  if (evidence.proposal && !eq(evidence.proposal.calldata?.key, receipt.queue.proposalId)) fail('HOLD_WRONG_KEY');
+  // HOLD is only meaningful for the origination key, with a zero amount and the
+  // origination reason; anything else is not the case this receipt claims.
+  const ORIGINATION_KEY = '0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5';
+  if (!eq(receipt.queue.proposalId, ORIGINATION_KEY)) fail('HOLD_NOT_ORIGINATION_KEY', { got: receipt.queue.proposalId });
+  if (!eq(evidence.proposal?.calldata?.key, ORIGINATION_KEY)) fail('HOLD_RECORD_NOT_ORIGINATION');
+  if (!eq(receipt.decision?.reason, 'ORIGINATION_ONLY_CHANGE')) fail('HOLD_WRONG_REASON', { got: receipt.decision?.reason });
+  if (!eq(receipt.decision?.amount, '0')) fail('HOLD_AMOUNT_NOT_ZERO', { got: receipt.decision?.amount });
   notes.push('proposal verified and no linked payment; this does not verify when the decision was made');
 
   return {

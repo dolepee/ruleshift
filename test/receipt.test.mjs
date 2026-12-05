@@ -73,6 +73,12 @@ test('the receipt outcome must name the checked repayment', () => {
   assert.ok(r.failures.some((f) => f.code === 'OUTCOME_TX_NOT_THE_CHECKED_REPAYMENT'));
 });
 
+test('debt after must follow from the recorded amount', () => {
+  const bad = seal({ ...repay, outcome: { ...repay.outcome, debtAfter: '96000000' } });
+  const r = verifyReceipt(bad, evidence);
+  assert.ok(r.failures.some((f) => f.code === 'DEBT_ARITHMETIC_MISMATCH'));
+});
+
 test('a record from another emitter is rejected', () => {
   const r = verifyReceipt(repay, { ...evidence, activation: { ...evidence.activation, contractId: '0.0.999' } });
   assert.ok(r.failures.some((f) => f.code === 'ACTIVATION_WRONG_EMITTER'));
@@ -99,7 +105,7 @@ const hold = holdReceipt({
   network: 'hedera-testnet', contract: '0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d', contractId: CONTRACT_ID,
   noticeText: 'Bonzo lowers the origination LTV for new HBAR loans to 60%.',
   extraction: { parameter: 'originationLtv', oldValue: null, newValue: 6000 },
-  queue: { proposalKey: 'originationLtv', proposalId: '0xb1a3ca35', value: '6000', eta: '1796392857' },
+  queue: { proposalKey: 'originationLtv', proposalId: '0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5', value: '6000', eta: '1796392857' },
   position: { borrower: '0xF586', collateral: '144930000', debt: '96620000' },
   decision: { verdict: 'HOLD', reason: 'ORIGINATION_ONLY_CHANGE', amount: '0' },
   observed: { readAt: '2026-12-04T14:00:00Z' },
@@ -108,8 +114,8 @@ const hold = holdReceipt({
 const holdEvidence = {
   contractId: CONTRACT_ID, network: 'hedera-testnet',
   proposal: { hash: '0x119179b7', contractId: CONTRACT_ID, timestamp: '1796392870.000000000',
-    calldata: { key: '0xb1a3ca35', value: '6000', eta: '1796392857' },
-    log: { key: '0xb1a3ca35', value: '6000', eta: '1796392857' } },
+    calldata: { key: '0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5', value: '6000', eta: '1796392857' },
+    log: { key: '0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5', value: '6000', eta: '1796392857' } },
 };
 
 test('HOLD verifies the proposal and claims nothing about decision time', () => {
