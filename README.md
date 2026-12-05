@@ -4,7 +4,13 @@ Protect a loan before the rules change, not after the price moves.
 
 A lending market can make a healthy loan eligible for liquidation without a price move. RuleShift reads a governance notice, checks the corresponding queued change on Hedera, and repays only if the new threshold would put the loan at risk and the required amount fits the market's configured cap.
 
-## Proven on Hedera testnet
+## Start here
+
+[Open RuleShift](https://ruleshift.dolepee.com/) · [Verify the latest agent run](https://ruleshift.dolepee.com/evidence/#combined-title) · [Browse the deployed website source](https://github.com/dolepee/ruleshift/tree/9ab66153849c0a32e135b840bae52a43124c1598)
+
+The latest recorded run joins the agent’s Hedera intent, the **0.0338 test HBAR** repayment, and both loans at the same block: **1.020000 protected** vs. **0.985524 untouched** after a **72% to 68%** cut. This run uses a separate testnet market from the live notice checker. [The site’s release pin](https://ruleshift.dolepee.com/release.json) identifies the exact deployed commit.
+
+## Earlier Hedera testnet runs
 
 Two identical loans at a 72% liquidation threshold, one governance cut to 68%, no price move:
 
