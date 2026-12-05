@@ -169,6 +169,120 @@ export function decodeRepayment(raw, iface, expected) {
   });
 }
 
+/**
+ * Decode the transaction that queued the rule, from its own mirror record.
+ *
+ * The queue is an authority only as a real successful `propose` call on the
+ * exact market, carrying a `Proposed` event for the same key, value and ETA.
+ * Its consensus timestamp is the trusted time the intent binds; a caller-supplied
+ * `--proposal-at` is not.
+ */
+export function decodeProposal(raw, iface, expected) {
+  const failures = [];
+  const fail = (code, extra = {}) => failures.push({ code, ...extra });
+  const sameUint = (a, b) => {
+    try { return BigInt(a) === BigInt(b); } catch { return false; }
+  };
+
+  if (!raw) return { ok: false, failures: [{ code: 'PROPOSAL_RECORD_MISSING' }], record: null };
+  if (!present(expected?.hash)) fail('EXPECTED_HASH_MISSING');
+  if (!present(expected?.contractId)) fail('EXPECTED_CONTRACT_MISSING');
+  if (!present(expected?.contractEvm)) fail('EXPECTED_MARKET_MISSING');
+
+  if (!present(raw.hash)) fail('RECORD_HASH_MISSING');
+  else if (present(expected?.hash) && !eq(raw.hash, expected.hash)) fail('RECORD_HASH_MISMATCH', { got: raw.hash });
+
+  if (!present(raw.result)) fail('RECORD_RESULT_MISSING');
+  else if (raw.result !== 'SUCCESS') fail('PROPOSAL_NOT_SUCCESS', { got: raw.result });
+
+  if (!present(raw.to)) fail('RECORD_TARGET_MISSING');
+  else if (present(expected?.contractEvm) && !eq(raw.to, expected.contractEvm)) fail('WRONG_MARKET_TARGET', { got: raw.to });
+
+  if (!present(raw.contract_id)) fail('RECORD_EMITTER_MISSING');
+  else if (present(expected?.contractId) && !eq(raw.contract_id, expected.contractId)) fail('WRONG_MARKET_CONTRACT', { got: raw.contract_id });
+
+  const at = consensusTime(raw.timestamp);
+  if (at === null) fail('PROPOSAL_TIMESTAMP_MALFORMED', { got: raw.timestamp });
+
+  // The call that ran must be propose, decoded from its own bytes.
+  let decoded = null;
+  if (!present(raw.function_parameters)) fail('RECORD_CALLDATA_MISSING');
+  else {
+    const fp = String(raw.function_parameters).startsWith('0x') ? raw.function_parameters : `0x${raw.function_parameters}`;
+    try { decoded = iface.parseTransaction({ data: fp }); } catch { decoded = null; }
+    if (!decoded) fail('RECORD_CALLDATA_UNDECODABLE');
+    else if (decoded.name !== 'propose') fail('WRONG_FUNCTION', { got: decoded.name });
+  }
+
+  let calldata = null;
+  if (decoded?.name === 'propose') {
+    try {
+      calldata = {
+        key: decoded.args?.[0] !== undefined ? String(decoded.args[0]) : undefined,
+        value: decoded.args?.[1] !== undefined ? String(decoded.args[1]) : undefined,
+        eta: decoded.args?.[2] !== undefined ? String(decoded.args[2]) : undefined,
+      };
+    } catch {
+      fail('RECORD_CALLDATA_ARGUMENTS_MISSING');
+    }
+  }
+  if (calldata) {
+    for (const [field, value] of Object.entries(calldata)) {
+      if (!present(value)) fail('RECORD_CALLDATA_VALUE_MISSING', { field });
+    }
+  }
+
+  // Exactly one Proposed event, from this market, agreeing with the calldata.
+  const proposed = (raw.logs ?? []).map((log) => ({ log, event: decodeLog(iface, log) }))
+    .filter((e) => e.event?.name === 'Proposed');
+  if (proposed.length !== 1) fail('PROPOSED_LOG_COUNT', { got: proposed.length });
+  const event = proposed[0] ?? null;
+  if (event) {
+    if (!present(logEmitter(event.log))) fail('PROPOSED_EMITTER_MISSING');
+    else if (present(expected?.contractId) && !eq(logEmitter(event.log), expected.contractId)) {
+      fail('WRONG_PROPOSED_EMITTER', { got: logEmitter(event.log) });
+    }
+    // Positional: `args.at` would resolve to the Result array method, not the field.
+    const args = event.event.args ?? [];
+    const [eventKey, eventValue, eventEta] = [args[0], args[1], args[2]];
+    if (!present(eventKey)) fail('PROPOSED_KEY_MISSING');
+    if (!present(eventValue)) fail('PROPOSED_VALUE_MISSING');
+    if (!present(eventEta)) fail('PROPOSED_ETA_MISSING');
+    if (calldata) {
+      if (present(eventKey) && present(calldata.key) && !eq(eventKey, calldata.key)) fail('PROPOSED_KEY_DIFFERS_FROM_CALL', { event: String(eventKey), call: calldata.key });
+      if (present(eventValue) && present(calldata.value) && !sameUint(eventValue, calldata.value)) fail('PROPOSED_VALUE_DIFFERS_FROM_CALL', { event: String(eventValue), call: calldata.value });
+      if (present(eventEta) && present(calldata.eta) && !sameUint(eventEta, calldata.eta)) fail('PROPOSED_ETA_DIFFERS_FROM_CALL', { event: String(eventEta), call: calldata.eta });
+    }
+  }
+
+  const eventArgs = event?.event?.args ?? [];
+  const [eventKey, eventValue, eventEta] = [eventArgs[0], eventArgs[1], eventArgs[2]];
+  if (present(expected?.key) && present(eventKey) && !eq(eventKey, expected.key)) fail('PROPOSAL_KEY_MISMATCH', { got: String(eventKey) });
+  if (present(expected?.value) && present(eventValue) && !sameUint(eventValue, expected.value)) fail('PROPOSAL_VALUE_MISMATCH', { got: String(eventValue) });
+  if (present(expected?.eta) && present(eventEta) && !sameUint(eventEta, expected.eta)) fail('PROPOSAL_ETA_MISMATCH', { got: String(eventEta) });
+
+  return {
+    ok: failures.length === 0,
+    failures,
+    at,
+    record: {
+      hash: raw.hash,
+      functionName: decoded?.name ?? null,
+      result: raw.result,
+      to: raw.to,
+      contract_id: raw.contract_id,
+      timestamp: raw.timestamp,
+      calldata,
+      log: event ? {
+        contract_id: logEmitter(event.log),
+        key: present(eventArgs[0]) ? String(eventArgs[0]) : undefined,
+        value: present(eventArgs[1]) ? String(eventArgs[1]) : undefined,
+        eta: present(eventArgs[2]) ? String(eventArgs[2]) : undefined,
+      } : null,
+    },
+  };
+}
+
 /** Decode an activation transaction from its own mirror record. */
 export function decodeActivation(raw, iface, expected) {
   const failures = [];
@@ -234,8 +348,16 @@ export function decodeActivation(raw, iface, expected) {
 /**
  * Find the activation result for a market and proposal key after a given
  * consensus time. Read-only, bounded, and never invents a record.
+ *
+ * `after` is mandatory and `value` must match, because the market is reused:
+ * an activation from an older proposal with the same key is not this run's.
  */
-export async function findActivationResult({ contractId, contractEvm, iface, key, after, limit = 100, attempts = 6 }) {
+export async function findActivationResult({ contractId, contractEvm, iface, key, value, after, limit = 100, attempts = 6 }) {
+  if (!present(after)) throw new Error('findActivationResult requires the repayment timestamp to reject stale candidates');
+  if (!present(value)) throw new Error('findActivationResult requires the expected activated value');
+  const afterAt = consensusTime(after);
+  if (afterAt === null) throw new Error(`unparseable repayment timestamp ${after}`);
+
   const url = `${MIRROR}/api/v1/contracts/${contractId}/results?limit=${limit}&order=desc`;
   const page = await retryRead(async () => {
     const res = await fetch(url);
@@ -248,8 +370,9 @@ export async function findActivationResult({ contractId, contractEvm, iface, key
     if (!decoded.ok || !decoded.record) continue;
     if (!eq(decoded.record.calldata.key, key)) continue;
     const at = consensusTime(raw.timestamp);
-    if (after !== null && after !== undefined && at !== null && !(at > BigInt(after))) continue;
+    if (at === null || !(at > afterAt)) continue;   // stale before this repayment
+    if (!present(decoded.record.log?.value) || String(decoded.record.log.value) !== String(value)) continue;
     return { ok: true, raw, record: decoded.record };
   }
-  return { ok: false, raw: null, error: 'no activation result yet' };
+  return { ok: false, raw: null, error: 'no activation result for this key, value and time' };
 }

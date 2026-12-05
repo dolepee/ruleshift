@@ -32,6 +32,10 @@ export async function runProspective(input) {
   if (!required(decision.expectedDebt) || !required(decision.amount) || !required(context.proposal.key) || !required(context.proposal.eta)) {
     return { status: 'ABORTED', code: ABORT.GUARD_FAILED, reason: 'missing expected debt, amount, key or ETA' };
   }
+  // The queue is authority only through its own transaction record.
+  if (!required(context.proposal.txHash) || !required(context.proposal.at) || !required(context.proposal.value)) {
+    return { status: 'ABORTED', code: ABORT.GUARD_FAILED, reason: 'the queued proposal transaction hash and its consensus time are required' };
+  }
   if (!/^\d+$/.test(String(decision.amount)) || BigInt(decision.amount) <= 0n) {
     return { status: 'ABORTED', code: ABORT.GUARD_FAILED, reason: 'repayment must be a positive integer' };
   }
@@ -58,9 +62,10 @@ export async function runProspective(input) {
   const found = findIntentRecord(intent, records, { topicId: context.topicId, payer: context.payer });
   if (!found.ok) return { status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, failures: found.failures };
 
-  // 3. The queued change must precede the intent.
-  const queueFirst = verifyOrderPart(context.proposalAt, found.record.consensusTimestamp);
-  if (!queueFirst) return { status: 'ABORTED', code: ABORT.INTENT_ORDER, intent, proposalAt: context.proposalAt, intentAt: found.record.consensusTimestamp };
+  // 3. The queued change must precede the intent, by the queue transaction's
+  //    own consensus time as bound into the intent.
+  const queueFirst = verifyOrderPart(intent.proposal.at, found.record.consensusTimestamp);
+  if (!queueFirst) return { status: 'ABORTED', code: ABORT.INTENT_ORDER, intent, proposalAt: intent.proposal.at, intentAt: found.record.consensusTimestamp };
 
   // 4. Re-read every guard after the intent finalises. A read error is not a pass.
   let fresh;
@@ -144,7 +149,12 @@ export async function runProspective(input) {
   if (fetchActivation) {
     let rec;
     try {
-      rec = await fetchActivation();
+      // Only this repayment's activation can count: same key, same value, and
+      // strictly after the repayment. Older activations on a reused market are
+      // stale candidates, not evidence.
+      rec = await fetchActivation({
+        key: intent.proposal.key, value: intent.proposal.value, after: repayRecord.timestamp,
+      });
     } catch (error) {
       return {
         status: 'PENDING_ACTIVATION', intent, txHash: hash, repayAt: repayRecord.timestamp, outcome,
@@ -166,7 +176,7 @@ export async function runProspective(input) {
           note: 'the payment moved; the activation record did not satisfy its checks',
         };
       }
-      const ok = verifyOrder({ proposalAt: context.proposalAt, intentAt: found.record.consensusTimestamp, repayAt: repayRecord.timestamp, activationAt: rec.timestamp });
+      const ok = verifyOrder({ proposalAt: intent.proposal.at, intentAt: found.record.consensusTimestamp, repayAt: repayRecord.timestamp, activationAt: rec.timestamp });
       if (!ok.ok) return { status: 'PAID_BUT_UNPROVEN', code: ABORT.ORDER_VIOLATION, txHash: hash, failures: ok.failures };
     }
   }

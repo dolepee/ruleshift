@@ -11,7 +11,8 @@
     "gate": "node scripts/preflight-transcript.mjs",
     "agent": "node scripts/agent.mjs",
     "prospective": "node scripts/prospective-run.mjs",
-    "proof": "node scripts/proof-check.mjs"
+    "proof": "node scripts/proof-check.mjs",
+    "smoke:offline": "node scripts/offline-smoke.mjs"
   },
   "repository": {
     "type": "git",

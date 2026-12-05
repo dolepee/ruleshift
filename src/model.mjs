@@ -24,6 +24,11 @@ Return JSON only, with exactly these seven fields:
               return the whole notice, unless the notice is a single sentence.
 Do not explain. If the notice names no change, use {"parameter":"other","newValue":0}.`;
 
+/** Is a model credential present? A keyless preflight must not call a model. */
+export function modelConfigured() {
+  return Boolean(KEY);
+}
+
 export function modelAdapter(opts = {}) {
   const endpoint = opts.endpoint ?? ENDPOINT;
   const model = opts.model ?? MODEL;

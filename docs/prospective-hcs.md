@@ -6,8 +6,9 @@ Status: offline implementation, deterministic tests, no testnet writes yet.
 
 1. **Intent** — canonical, versioned, sealed. Binds network, topic id, submitter,
    market, contract id and its EVM address, borrower, the queued rule (key, value,
-   ETA), the expected debt, the exact amount in tinybars, the cap, the decision
-   reason and target health, the notice hash, the creation time and a nonce.
+   ETA, the queue transaction hash and its consensus time), the expected debt, the
+   exact amount in tinybars, the cap, the decision reason and target health, the
+   notice hash, the creation time and a nonce.
    Written to the topic before any payment. Every expectation used after the send
    is read back out of this anchored message, never from the caller's object.
 2. **Guard re-read** — after the intent's consensus timestamp is known, every guard
@@ -46,14 +47,32 @@ Status: offline implementation, deterministic tests, no testnet writes yet.
   emitter differs from the anchored rule: order violation or unproven, never
   `VERIFIED`. Tested.
 
+## Aggregate budget
+
+`--max-fee-hbar` is one ceiling for the whole run, not a per-operation setting.
+Before anything is written, `src/budget.mjs` plans and sums, in whole tinybars:
+
+- topic/setup (explicit `--topic-setup-hbar`, default 0: this runner does not create topics),
+- both HCS messages, at an explicit `--hcs-fee-hbar` each,
+- the repayment value itself,
+- an explicit EVM maximum fee (`--evm-max-fee-hbar`, also applied as the
+  transaction's `maxFeePerGas` over the gas limit),
+- explicit headroom (`--headroom-hbar`).
+
+If the sum exceeds the ceiling the run is refused with the breakdown. On the send
+path the payer's mirror balance must also cover the planned total; nothing here
+buys or converts HBAR. At the current figures the plan is 0.7338 HBAR against a
+1 HBAR ceiling.
+
 ## Cost estimate for one live run
 
 - HCS topic creation: roughly 0.05–0.1 HBAR depending on the current fee schedule.
-- Two consensus messages: fractions of a tinybar each, effectively negligible.
-- One repayment on the existing market: 0.0338 HBAR plus about 0.15 HBAR of gas.
-- Refresh the debt snapshot and queue a fresh proposal: about 0.1 HBAR of gas.
+- Two consensus messages: 0.1 HBAR at the explicit 0.05 HBAR per-message ceiling.
+- One repayment on the existing market: 0.0338 HBAR plus at most 0.5 HBAR of gas
+  at the explicit EVM ceiling.
+- 0.1 HBAR of named headroom.
 
-Expected total under 0.6 HBAR. Recommended ceiling for the authorisation: 1 HBAR.
+Expected total under 0.75 HBAR. Recommended ceiling for the authorisation: 1 HBAR.
 
 ## Execution and proof are separate
 
@@ -88,30 +107,61 @@ order. Current output: `PROVEN`, at 1796392958.744448897, amount 3,380,000.
 ## One runner
 
 `node scripts/prospective-run.mjs` is the only path that wires the adapters:
-notice (or a `--decision` fixture) → deterministic decision → intent → topic read
-→ guard re-read → at most one payment → mirror proof → activation.
+notice (or a `--decision` fixture) → deterministic decision → queue transaction →
+intent → topic read → guard re-read → at most one payment → mirror proof →
+activation.
 
 - It is read-only by default. `--send` is the only way to write.
+- The EVM RPC endpoint must report chain id 296 before a signer is constructed;
+  anything else is refused.
+- The market is an `ethers.Contract` on that chain, connected to the signer. The
+  previous version called `repay` on the wallet object, which cannot work; the
+  tests now decode the broadcast transaction and assert its target and calldata.
 - `--send` builds `Client.forTestnet()` explicitly, refuses any other ledger id,
   requires the operator account to be exactly the declared `--payer`, requires the
   signer to be the market's `agent`, and applies explicit `Hbar` transaction and
-  query fee ceilings from `--max-fee-hbar`.
+  query fee ceilings.
 - Read-only calls retry with bounded backoff; a send is never retried.
 - The payment returns its hash before the receipt is awaited, and the hash is
   fsynced to `evidence/prospective-store.jsonl` before any further read.
+- A keyless preflight never calls a model: pass `--decision` with `--no-model`, or
+  `--fixture-model` with `--notice`. Without either it refuses.
+
+### The queue is authority, a timestamp is not
+
+`--proposal-at` is refused. `--proposal-tx <hash>` fetches the queue transaction
+from the mirror and requires `SUCCESS`, the exact market (target and contract id),
+a decodable `propose` call, exactly one `Proposed` event from that market, and that
+the call, the event and the live `proposals(key)` read agree on key, value and ETA.
+The transaction hash and the record's own consensus timestamp are bound into the
+intent and used for every order check.
+
+Activation is searched only for that key and value, and only strictly after the
+repayment's consensus time, so a stale activation left behind on the reusable
+market cannot be mistaken for this run's.
+
+### Offline smoke
+
+```
+node scripts/offline-smoke.mjs     # or: npm run smoke:offline
+```
+
+Runs the real CLI against loopback mirror and RPC servers: a keyless
+`--decision` preflight with the queue transaction bound (`DRY_RUN`, exit 0), the
+same run without `--proposal-tx` (`DRY_RUN_BLOCKED`, exit 3), and a raw
+`--proposal-at` (refused, exit 2). No key is read, no message is submitted and no
+transaction is signed. `--offline-smoke` is loopback-only and cannot be combined
+with `--send`.
 
 Dry run against the recorded market (testnet, read-only):
 
 ```
 node scripts/prospective-run.mjs --decision tmp/decision.json \
-  --topic 0.0.999001 --payer 0.0.11726386
+  --proposal-tx <queue hash> --topic 0.0.999001 --payer 0.0.11726386
 ```
 
-It prints the intent it would write and every guard that blocks the run. On the
-current chain state it reports `DRY_RUN_BLOCKED`: the recorded proposal is already
-activated, the debt snapshot is far past 900 seconds, and the remaining cap is
-1,620,000 tinybars, below the 3,380,000 repayment. That is the honest state, not a
-bug.
+It prints the queue binding, the aggregate budget, the intent it would write and
+every guard that blocks the run.
 
 ## Live run blockers
 

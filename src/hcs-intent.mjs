@@ -26,7 +26,14 @@ export function buildIntent(input) {
     contractId: input.contractId,
     contractEvm: input.contractEvm,
     borrower: input.borrower,
-    proposal: { key: input.proposal.key, value: String(input.proposal.value), eta: String(input.proposal.eta) },
+    proposal: {
+      key: input.proposal.key,
+      value: String(input.proposal.value),
+      eta: String(input.proposal.eta),
+      // The queue transaction itself, not a caller-supplied timestamp.
+      txHash: input.proposal.txHash,
+      at: input.proposal.at,
+    },
     debt: String(input.expectedDebt),
     amount: String(input.amount),
     cap: String(input.cap),

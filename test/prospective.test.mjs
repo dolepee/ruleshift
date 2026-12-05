@@ -9,8 +9,7 @@ const context = {
   network: 'hedera-testnet', topicId: '0.0.999001', payer: '0.0.11726386', submitter: '0.0.11726386',
   market: 'HBAR', contractId: '0.0.11729190', contractEvm: '0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d',
   borrower: '0x834e9a0935c9c097bc2702596ffbcf0c15600f41',
-  proposal: { key: '0x0aaa3eab', value: '6800', eta: '1796393084' },
-  proposalAt: '1796392934.828881153',
+  proposal: { key: '0x0aaa3eab', value: '6800', eta: '1796393084', txHash: '0xqueue', at: '1796392934.828881153' },
   noticeHash: 'aa11', createdAt: '2026-12-05T07:00:00Z', nonce: 'n-1',
 };
 const decision = { verdict: 'REPAY', reason: 'QUEUED_THREAT_WITHIN_CAP', amount: '3380000', cap: '5000000', targetHfBps: 10_200, expectedDebt: '100000000' };
@@ -362,4 +361,34 @@ test('an unreadable topic after the intent was written blocks payment', async ()
   const r = await runProspective(base({ hcs, pay }));
   assert.equal(r.code, ABORT.INTENT_UNPROVEN);
   assert.equal(pay.calls(), 0);
+});
+
+// --- The queue is authority only through its own transaction ---------------
+
+test('an intent without the queue transaction hash is refused before signing', async () => {
+  const pay = payOnce();
+  const r = await runProspective(base({ pay, context: { ...context, proposal: { ...context.proposal, txHash: undefined } } }));
+  assert.equal(r.code, ABORT.GUARD_FAILED);
+  assert.equal(pay.calls(), 0);
+});
+
+test('an intent without the queue consensus time is refused before signing', async () => {
+  const pay = payOnce();
+  const r = await runProspective(base({ pay, context: { ...context, proposal: { ...context.proposal, at: undefined } } }));
+  assert.equal(r.code, ABORT.GUARD_FAILED);
+  assert.equal(pay.calls(), 0);
+});
+
+test('the anchored intent binds the queue hash and its trusted time', async () => {
+  const r = await runProspective(base({ fetchActivation: async () => activationRecord }));
+  assert.equal(r.status, 'VERIFIED');
+  assert.equal(r.intent.proposal.txHash, '0xqueue');
+  assert.equal(r.intent.proposal.at, '1796392934.828881153');
+});
+
+test('activation is sought only after this repayment, for the anchored value', async () => {
+  let seen = null;
+  const r = await runProspective(base({ fetchActivation: async (args) => { seen = args; return null; } }));
+  assert.equal(r.status, 'PENDING_ACTIVATION');
+  assert.deepEqual(seen, { key: context.proposal.key, value: '6800', after: repayRecord.timestamp });
 });
