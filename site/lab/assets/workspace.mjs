@@ -96,7 +96,6 @@ function paintImpact(){
   set('impact-pill',data.after<1?'At risk < 1.00':'Simulated');
   set('health-delta',(data.after>=data.before?'+':'')+(data.after-data.before).toFixed(4)+' Δ health');
   $('compare-next').href='/compare/?'+new URLSearchParams({collateral:c,debt:d,nextLtBps:state.queue.value});
-  set('after','—');set('after-note','Notice match required');
   $('gauge-panel').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=false;
   $('impact').dataset.tone=data.after<1?'conflict':'match';
   const min=Math.max(0,Math.min(.94,data.before,data.after)-.02),max=Math.max(1.06,data.before,data.after)+.02;
