@@ -114,14 +114,19 @@ const holdEvidence = {
   },
 };
 
-mkdirSync(new URL('../evidence/receipts/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../evidence/receipts/repay.json', import.meta.url), JSON.stringify(repay, null, 2));
-writeFileSync(new URL('../evidence/receipts/hold.json', import.meta.url), JSON.stringify(hold, null, 2));
-writeFileSync(new URL('../evidence/receipts/repay-evidence.json', import.meta.url), JSON.stringify(repayEvidence, null, 2));
-writeFileSync(new URL('../evidence/receipts/hold-evidence.json', import.meta.url), JSON.stringify(holdEvidence, null, 2));
-
 const a = verifyReceipt(repay, repayEvidence);
 const b = verifyReceipt(hold, holdEvidence);
 console.log('repay', JSON.stringify({ digest: repay.digest, ...a }));
 console.log('hold', JSON.stringify({ digest: hold.digest, ...b }));
 console.log('hold-limits', JSON.stringify(HOLD_LIMITS));
+
+// Regenerate tracked evidence only when explicitly requested and both checks pass.
+if (!a.ok || !b.ok) {
+  process.exitCode = 1;
+} else if (process.argv.includes('--write')) {
+  mkdirSync(new URL('../evidence/receipts/', import.meta.url), { recursive: true });
+  writeFileSync(new URL('../evidence/receipts/repay.json', import.meta.url), JSON.stringify(repay, null, 2));
+  writeFileSync(new URL('../evidence/receipts/hold.json', import.meta.url), JSON.stringify(hold, null, 2));
+  writeFileSync(new URL('../evidence/receipts/repay-evidence.json', import.meta.url), JSON.stringify(repayEvidence, null, 2));
+  writeFileSync(new URL('../evidence/receipts/hold-evidence.json', import.meta.url), JSON.stringify(holdEvidence, null, 2));
+}
