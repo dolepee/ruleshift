@@ -18,6 +18,9 @@ function enableExamples(){for(const id of examples) $(id).disabled=inFlight||!cu
 function showMarket(s){
   market=s;
   paintMarketStatus(s);
+  set('baseline-active',s?percent(s.active):'—');
+  set('baseline-queued',s?(s.thresholdQueue.used?'Used':currentQueue()?percent(s.thresholdQueue.value):'None'):'—');
+  set('baseline-pin',s?'Pinned block #'+s.block:'Hedera unavailable');
   if(!baselineEdited)$('baseline').value=s?String(s.active/100):'';
   enableExamples();paintImpact();
 }
@@ -28,7 +31,7 @@ async function refresh(){
 }
 function setFacts(x,s){
   const available=Boolean(x&&s);
-  $('values').hidden=!available;$('quote').hidden=!x?.sourcePassage;
+  $('baseline-market').hidden=available||Boolean(x);$('values').hidden=!available;$('quote').hidden=!x?.sourcePassage;
   set('quote',x?.sourcePassage??'');
   const q=s?.queue;
   const scale=n=>x?.parameter==='borrowCap'?String(n):percent(n);
@@ -39,14 +42,14 @@ function setFacts(x,s){
 function verdict({title,reason,tone='neutral',extracted=null,state=null,local=false,focus=true}){
   $('result').dataset.tone=tone;set('result-title',title);set('reason',reason);setFacts(extracted,state);
   $('use-local').hidden=!local;
-  set('verdict-pill',title.startsWith('Checking')?'Checking':tone==='match'?'Matched':tone==='conflict'?'Blocked · mismatch':tone==='unavailable'?'Unavailable':title.startsWith('Existing')?'Hold · new loans':title.startsWith('No notice')?'Idle':'Not applied');
+  set('verdict-pill',title.startsWith('Checking')?'Checking':tone==='match'?'Matched':tone==='conflict'?'Blocked · mismatch':tone==='unavailable'?'Unavailable':title.startsWith('Existing')?'Hold · new loans':title==='Market baseline'?'Idle':'Not applied');
   set('announce',title);
   if(focus)$('result-title').focus();
 }
 function reset(){
   result=null;clearTimeout(timer);
   $('notice-input').hidden=false;$('notice-summary').hidden=true;
-  verdict({title:'No notice checked',reason:'Submit a notice to compare it with Hedera’s queue.',focus:false});paintImpact();
+  verdict({title:'Market baseline',reason:'Verify a notice to compare it with the queue.',focus:false});paintImpact();
 }
 function putSample(conflict){
   const q=currentQueue();if(!q)return;
@@ -69,21 +72,23 @@ function paintImpact(){
   const before=hasBase?c*b/(d*100):null;
   set('before',before==null?'—':healthText(before));
   set('before-note',before==null?'Enter valid assumptions':percent(b*100)+' assumed · '+lineText(before));
-  $('after-card').hidden=$('gauge-panel').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=true;
+  set('after','—');set('after-note','Notice match required');
+  $('gauge-panel').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=true;
   $('queue-sample').hidden=true;$('impact').dataset.tone='neutral';set('impact-pill','Waiting');
-  if(!result){set('impact-title','Waiting for a verified notice');set('impact-note','A queued threshold must match before it can be applied here.');return;}
+  if(!result){set('impact-title','Baseline position health');set('impact-note','A matching notice unlocks the projection.');return;}
   const {kind,state}=result;
   if(kind!=='match'||!fresh(state)){
     set('impact-pill',kind==='hold'?'No change':'Locked');
+    set('after-note',kind==='hold'?'Existing loans unaffected':'Simulation locked');
     if(kind==='mismatch')$('impact').dataset.tone='conflict';
-    set('impact-title',kind==='hold'?'Existing loan health is unchanged':'Queued impact not applied');
+    set('impact-title',kind==='hold'?'Existing loan health is unchanged':'Simulation locked');
     set('impact-note',kind==='hold'?'A new loan rule does not affect this existing position.':kind==='mismatch'?'The notice conflicts with Hedera. You can load the queued value and verify it separately.':kind==='match'?'The verified block is now stale. Edit and verify the notice again.':'This check did not establish a pending liquidation threshold for this position.');
     $('queue-sample').hidden=kind!=='mismatch'||!currentQueue();return;
   }
   const data=projectImpact(c,d,b,Number(state.queue.value));
   if(!data){set('impact-title','Complete the example position');set('impact-note','Use a valid collateral value, debt value, and baseline threshold.');return;}
   set('impact-title','Health after the queued rule');
-  set('impact-note',state.queue.eta<=now()?'The queued rule can already take effect. This is a fixed-price example, not a repayment window.':'Fixed-price example only. No repayment is modeled or sent.');
+  set('impact-note',state.queue.eta<=now()?'Eligible to activate now. Fixed price; no repayment is sent.':'Fixed-price example only. No repayment is modeled or sent.');
   set('after',healthText(data.after));
   const buffer=n=>(n>=1?'+':'')+((n-1)*100).toFixed(2)+'% vs 1.00';
   set('before-note',percent(b*100)+' assumed · '+buffer(data.before));
@@ -91,7 +96,8 @@ function paintImpact(){
   set('impact-pill',data.after<1?'At risk < 1.00':'Simulated');
   set('health-delta',(data.after>=data.before?'+':'')+(data.after-data.before).toFixed(4)+' Δ health');
   $('compare-next').href='/compare/?'+new URLSearchParams({collateral:c,debt:d,nextLtBps:state.queue.value});
-  $('after-card').hidden=$('gauge-panel').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=false;
+  set('after','—');set('after-note','Notice match required');
+  $('gauge-panel').hidden=$('gauge').hidden=$('gauge-key').hidden=$('compare-next').hidden=false;
   $('impact').dataset.tone=data.after<1?'conflict':'match';
   const min=Math.max(0,Math.min(.94,data.before,data.after)-.02),max=Math.max(1.06,data.before,data.after)+.02;
   for(const [id,n] of [['tick',1],['mark-before',data.before],['mark-after',data.after]])$(id).style.left=(5+90*(n-min)/(max-min))+'%';
@@ -100,7 +106,7 @@ function paintImpact(){
   $('gauge').setAttribute('aria-label','Baseline '+healthText(data.before)+', after rule '+healthText(data.after)+', liquidation line 1.00');
 }
 const states={
- match:['Notice matches Hedera','The queued liquidation threshold matches the notice. This confirms the rule, not a borrower authorization.','match'],
+ match:['Notice matches Hedera','The queued threshold matches. This is not spending authorization.','match'],
  mismatch:['Notice conflicts with Hedera','The notice and the queue specify different values. No transaction was sent.','conflict'],
  absent:['No pending change for this rule','Hedera does not show a queued change for this rule.','neutral'],
  active:['This threshold is already active','It is the current market threshold, not a pending change to model.','neutral'],
