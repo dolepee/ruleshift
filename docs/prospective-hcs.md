@@ -236,6 +236,22 @@ checked-in rehearsal fixture (`VERIFIED`, exit 0). No key is read, no message is
 submitted and no transaction is signed. `--offline-smoke` is loopback-only and
 cannot be combined with `--send`.
 
+### Full rehearsal (send path, zero network)
+
+```
+node scripts/simulate-full.mjs     # or: npm run simulate:full
+```
+
+Runs the real `runProspective` send path to completion: an in-process Ganache chain
+deploys `RuleShiftMarket`, the decision is computed from that chain's own state
+(72% → 68% yields `REPAY` of 3,380,000), a synthetic topic with its own clock
+supplies the intent and outcome sequences, and a real repayment and activation
+produce the contract records. The same run is then handed to
+`verify-hcs-run.mjs` through a loopback mirror, which must exit 0 with `VERIFIED`.
+It also proves the manifest refuses an absent debt snapshot before signing. No
+key, no network, no testnet spend, no paid model call; artifacts land in the
+gitignored `tmp/simulation/`.
+
 Dry run against the recorded market (testnet, read-only), from the checked-in
 sample input:
 
