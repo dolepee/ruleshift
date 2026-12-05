@@ -19,6 +19,14 @@ A lending market can make a healthy loan eligible for liquidation without a pric
 
 [Queue](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xeee90425b5061537b49896180c59847cab02ec22541d1786e3db4053d49cc959) · [Payment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4) · [Activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26) · [Origination proposal](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x119179b72a64797d8f2c87309326b2de1a6443d34cc98e59e12ab8ef3b7c6cec).
 
+## HCS bonus: timestamped repayment intent
+
+In a **separate, live Hedera testnet run**, Hedera Consensus Service timestamped RuleShift's stated intent to repay 0.0338 test HBAR **7.008 seconds before** the successful payment. The 68% threshold activated **294.955 seconds after** the payment. A later HCS message links the intent digest to the successful transaction. The original matched-loan demonstration above is a separate run.
+
+[HCS intent · sequence 2](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/2) · [Successful repayment](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x804199da15a1ba72d70287fe510fd339d53750c256ce52fa7914ed8340d5bd0b) · [68% activation](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x37352feeabac9e9380e9ddebeb3fd55206f6c5d78f4b17888f625f7b072c3093) · [Linked HCS outcome · sequence 5](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/5).
+
+The intent anchors the amount, borrower, rule key, threshold and ETA. It does not contain a valid debt snapshot or the exact queue transaction hash. This is **verified timestamping evidence, not a fully verified pre-payment decision**. The outcome was anchored after activation; its role is to link the settled payment, not to authorize it.
+
 ## Reproduce without keys
 
 After installing dependencies on Node 24:
