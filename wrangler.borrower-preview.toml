@@ -1,0 +1,35 @@
+# Isolated preview Worker for the read-only analyzer.
+# No routes: it is reachable only at its workers.dev preview hostname, never on
+# ruleshift.dolepee.com. The provider is off unless ENABLE_PROVIDER is set to "1"
+# by hand, and the key is a secret, never a plain var.
+
+name = "ruleshift-analyze-preview"
+main = "src/api/flow.mjs"
+compatibility_date = "2026-11-01"
+
+[observability]
+enabled = false
+
+[vars]
+ENABLE_PROVIDER = "0"
+LIMIT_PER_DAY = "10"
+MAX_TOTAL_RESERVATIONS = "30"
+MAX_BODY_BYTES = "4096"
+BANKR_MODEL = "gpt-6-luna"
+MARKET_ABI = '["function proposals(bytes32) view returns (uint256 value,uint256 eta,bool queued,bool used)"]'
+RPC_URL = "https://testnet.hashio.io/api"
+MIRROR_URL = "https://testnet.mirrornode.hedera.com"
+MARKET_ADDRESS = "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d"
+
+[[durable_objects.bindings]]
+name = "ALLOWANCE"
+class_name = "AllowanceDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AllowanceDurableObject"]
+
+[assets]
+directory = "./site"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]

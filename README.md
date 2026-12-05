@@ -2,7 +2,14 @@
 
 Protect a loan before the rules change, not after the price moves.
 
-A lending market can make a healthy loan eligible for liquidation without a price move. RuleShift reads a governance notice, checks the corresponding queued change on Hedera, and repays only if the new threshold would put the loan at risk and the required amount fits the market's configured cap.
+If you borrow against crypto, a change in lending rules can put your loan at risk even when the price stays flat. RuleShift checks the change against Hedera before deciding whether a repayment is justified.
+
+## Check a rule before it affects your loan
+
+1. Open [RuleShift](https://ruleshift.dolepee.com/analyze/) and paste a public governance notice. Use the sample if you want to see the input format.
+2. Check what the notice proposes against what is actually queued on the RuleShift Hedera test market. The current public site uses browser rules for supported notices. The hosted Luna adapter is verified privately, but public model calls are not enabled.
+3. Read the outcome and its reason. The browser never asks for a wallet, signs, or makes a payment. When the testnet execution agent runs separately, fresh chain state and the market spending cap determine whether it can repay.
+4. [Verify prior repayments](https://ruleshift.dolepee.com/evidence/) independently. The repay versus top up comparison in the preview is a simulation, not a swap or a transaction.
 
 ## Proven on Hedera testnet
 
@@ -22,9 +29,9 @@ Two identical loans at a 72% liquidation threshold, one governance cut to 68%, n
 
 In two further live attempts, a setup proposal that raised the threshold led to HOLD, and an ambiguous "LTV" notice led to REFUSE: the agent sent neither an HCS message nor a repayment. The setup proposal was a separate transaction. Both runs use a purpose-built test market, not a production lending integration, and the HCS receipt proves the amount, the queue, the debt before and after and the ordering — not that the decision was correct. The earlier partial run is kept in [evidence history](docs/prospective-hcs.md).
 
-## Judge walkthrough
+## Run and verify RuleShift
 
-Open the [public evidence page](https://ruleshift.dolepee.com/evidence/) to verify both runs in a browser without a wallet or model key. Then use the [live notice checker](https://ruleshift.dolepee.com/analyze/) for supported notices; it uses deterministic browser rules, not a fresh model call.
+The browser flow above and the command line below serve the same purpose: explain the decision and make its evidence inspectable. The command line can also exercise the testnet execution agent; explicit send settings and a funded testnet signer are required.
 
 1. `npm ci` then `npm test`. The install fetches the locked dependencies. The tests run locally with no keys, live network calls, testnet spend, or paid model calls; see the runner's summary for the current count.
 2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local --fixture-model fixtures/extractions/threshold-68.json` — keyless full pass: recorded extraction, rules, queue read, decision, payment on an in-process chain. Drop `--fixture-model` to call a real model instead, which needs a model key.

@@ -4,11 +4,13 @@
 
 **One line:** Protect a DeFi loan before the rules change, even if the price never moves.
 
-## What it does
+## What a borrower does
 
-RuleShift reads a governance notice, checks that the exact change is queued on Hedera, and calculates how much debt to repay to reach a target health factor. The model extracts the proposed change. Deterministic rules check the extraction and the live market provides the source of truth. An affected loan can produce REPAY within the test market's configured cap. An origination-only change produces HOLD. An amount above cap escalates to a human and an unqueued or mismatched notice is refused.
+Paste a public governance notice. RuleShift checks whether the proposed change is actually queued on its Hedera test market and explains the decision. The browser is read only. A separate testnet execution agent compares an affected loan with the new threshold and can send a repayment only within the market spending cap. An origination-only change leads to HOLD; an amount over cap calls for human review; mismatched or unqueued changes are refused.
 
-## What to verify
+**Model and chain evidence:** In a private hosted check, Luna quoted the notice and extracted a proposed 68% liquidation threshold. At Hedera testnet block 43,969,749 the queued value was 69%, so RuleShift returned REFUSE without sending a transaction. This confirms the hosted model and chain check worked together on this case; the public browser checker currently uses deterministic rules. The comparison preview shows hypothetical repayment or collateral top up, not execution.
+
+## What happened to the loan
 
 On our own Hedera test market, two identical loans started at health factor 1.043496. RuleShift repaid 3,380,000 tinybars (0.0338 test HBAR), 138.2 seconds before a liquidation threshold cut from 72% to 68% took effect. After activation the protected loan was healthy at 1.020000. The matched untouched loan was eligible for liquidation at 0.985524 but was not liquidated. A separate proposal for 60% origination LTV yielded a recorded HOLD with no linked repayment.
 
