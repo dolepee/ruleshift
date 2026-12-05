@@ -293,7 +293,8 @@ export function decodeActivation(raw, iface, expected) {
   if (!present(raw.result)) fail('RECORD_RESULT_MISSING');
   else if (raw.result !== 'SUCCESS') fail('ACTIVATION_NOT_SUCCESS', { got: raw.result });
   if (!present(raw.to)) fail('RECORD_TARGET_MISSING');
-  else if (present(expected?.contractEvm) && !eq(raw.to, expected.contractEvm)) fail('ACTIVATION_WRONG_TARGET', { got: raw.to });
+  // The list endpoint may return the long-zero form of the same account.
+  else if (present(expected?.contractEvm) && !eq(shortAddress(raw.to), shortAddress(expected.contractEvm))) fail('ACTIVATION_WRONG_TARGET', { got: raw.to });
   if (!present(raw.contract_id)) fail('RECORD_EMITTER_MISSING');
   else if (present(expected?.contractId) && !eq(raw.contract_id, expected.contractId)) fail('WRONG_MARKET_CONTRACT', { got: raw.contract_id });
   const at = consensusTime(raw.timestamp);
@@ -352,6 +353,11 @@ export function decodeActivation(raw, iface, expected) {
  * `after` is mandatory and `value` must match, because the market is reused:
  * an activation from an older proposal with the same key is not this run's.
  */
+const shortAddress = (v) => {
+  const s = String(v ?? '').toLowerCase();
+  return /^0x[0-9a-f]+$/.test(s) ? `0x${s.slice(-40)}` : s;
+};
+
 export async function findActivationResult({ contractId, contractEvm, iface, key, value, after, limit = 100, attempts = 6 }) {
   if (!present(after)) throw new Error('findActivationResult requires the repayment timestamp to reject stale candidates');
   if (!present(value)) throw new Error('findActivationResult requires the expected activated value');
@@ -365,7 +371,18 @@ export async function findActivationResult({ contractId, contractEvm, iface, key
     return res.json();
   }, { attempts, isFinal: (body) => Array.isArray(body?.results) && body.results.length > 0 });
   if (!page.ok) return { ok: false, raw: null, error: page.error };
-  for (const raw of page.value.results ?? []) {
+  for (const listed of page.value.results ?? []) {
+    // List summaries may omit result/logs; the full record is authoritative.
+    let raw = listed;
+    if (!present(listed?.result) || !Array.isArray(listed?.logs)) {
+      const full = await retryRead(async () => {
+        const res = await fetch(`${MIRROR}/api/v1/contracts/results/${listed.hash}`);
+        if (!res.ok) throw new Error(`mirror ${res.status} for ${listed.hash}`);
+        return res.json();
+      }, { attempts, isFinal: (body) => present(body?.hash) });
+      if (!full.ok) continue;
+      raw = full.value;
+    }
     const decoded = decodeActivation(raw, iface, { contractId, contractEvm });
     if (!decoded.ok || !decoded.record) continue;
     if (!eq(decoded.record.calldata.key, key)) continue;

@@ -45,7 +45,7 @@ const MIRROR = process.env.MIRROR_URL ?? 'https://testnet.mirrornode.hedera.com'
 const RPC = process.env.RPC_URL ?? 'https://testnet.hashio.io/api';
 const TARGET_HF_BPS = 10_200n;
 const TINYBAR = 10n ** 10n;
-const GAS_LIMIT = 400_000n;
+const GAS_LIMIT = BigInt(arg('gas-limit', '400000'));
 
 // Inputs may be repo-relative (../<path>) or absolute (a preflight fixture).
 const inputPath = (p) => (p.startsWith('/') ? p : new URL(`../${p}`, import.meta.url));
@@ -384,7 +384,7 @@ let client = null;
 let writer = null;
 // Explicit testnet client. There is no fallback and no mainnet branch.
 client = Client.forTestnet();
-client.setOperator(account, PrivateKey.fromString(key));
+client.setOperator(account, PrivateKey.fromStringECDSA(key));
 assertTestnetClient(client);
 await setTestnetFeeLimits(client, hcsFeeHbar);
 
