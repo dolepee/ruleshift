@@ -10,6 +10,7 @@ import { consensusTime } from './hcs-adapter.mjs';
 
 const eq = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const present = (v) => v !== undefined && v !== null && v !== '';
+const numeric = (v) => present(v) && /^\d+$/.test(String(v));
 
 /** Find the intent message on the trusted topic, by bytes and digest. */
 export function findIntentRecord(intent, records, { topicId, payer }) {
@@ -38,6 +39,79 @@ export function findIntentRecord(intent, records, { topicId, payer }) {
 }
 
 /**
+ * The anchored intent, checked as the only authority for the run's expectations.
+ *
+ * Every value used later is read from these bytes. A missing or non-numeric debt,
+ * amount or cap is a refusal, never a default; a proposal without the queue
+ * transaction hash and its consensus time has no queue binding and cannot prove
+ * that the rule it names was ever queued.
+ */
+export function verifyAnchoredIntent({ parsed, expected = {} }) {
+  const failures = [];
+  const fail = (code, extra = {}) => failures.push({ code, ...extra });
+
+  for (const field of ['topicId', 'submitter', 'contractId', 'contractEvm', 'borrower']) {
+    if (!present(parsed?.[field])) fail('INTENT_FIELD_MISSING', { field });
+  }
+  if (present(expected.topicId) && present(parsed?.topicId) && !eq(parsed.topicId, expected.topicId)) fail('INTENT_TOPIC_MISMATCH', { got: parsed.topicId });
+  if (present(expected.payer) && present(parsed?.submitter) && !eq(parsed.submitter, expected.payer)) fail('INTENT_SUBMITTER_MISMATCH', { got: parsed.submitter });
+  if (present(expected.contractId) && present(parsed?.contractId) && !eq(parsed.contractId, expected.contractId)) fail('INTENT_MARKET_MISMATCH', { got: parsed.contractId });
+  if (present(expected.contractEvm) && present(parsed?.contractEvm) && !eq(parsed.contractEvm, expected.contractEvm)) fail('INTENT_MARKET_EVM_MISMATCH', { got: parsed.contractEvm });
+
+  // Economic fields are decimal integers. "undefined" is not a debt.
+  const values = {};
+  for (const field of ['debt', 'amount', 'cap']) {
+    const tag = field.toUpperCase();
+    if (!present(parsed?.[field])) fail(`INTENT_${tag}_MISSING`, { got: parsed?.[field] ?? null });
+    else if (!numeric(parsed[field])) fail(`INTENT_${tag}_INVALID`, { got: String(parsed[field]) });
+    else if (BigInt(parsed[field]) <= 0n) fail(`INTENT_${tag}_NOT_POSITIVE`, { got: String(parsed[field]) });
+    else values[field] = BigInt(parsed[field]);
+  }
+  if (values.amount !== undefined && values.cap !== undefined && values.amount > values.cap) {
+    fail('INTENT_AMOUNT_EXCEEDS_CAP', { amount: values.amount.toString(), cap: values.cap.toString() });
+  }
+  if (values.amount !== undefined && values.debt !== undefined && values.amount > values.debt) {
+    fail('INTENT_AMOUNT_EXCEEDS_DEBT', { amount: values.amount.toString(), debt: values.debt.toString() });
+  }
+
+  const proposal = parsed?.proposal;
+  for (const field of ['key', 'value', 'eta']) {
+    if (!present(proposal?.[field])) fail('INTENT_PROPOSAL_FIELD_MISSING', { field: `proposal.${field}` });
+  }
+  if (present(expected.key) && present(proposal?.key) && !eq(proposal.key, expected.key)) fail('INTENT_PROPOSAL_KEY_MISMATCH', { got: proposal.key });
+  if (present(proposal?.value) && !numeric(proposal.value)) fail('INTENT_PROPOSAL_VALUE_INVALID', { got: String(proposal.value) });
+  if (present(proposal?.eta) && !numeric(proposal.eta)) fail('INTENT_PROPOSAL_ETA_INVALID', { got: String(proposal.eta) });
+
+  // The queue transaction is mandatory. Without its hash and consensus time the
+  // intent names a rule but cannot show that the rule was queued, so the order
+  // check would rest on a caller-supplied timestamp.
+  if (!present(proposal?.txHash)) fail('QUEUE_BINDING_MISSING', { field: 'proposal.txHash' });
+  else if (!/^0x[0-9a-fA-F]{64}$/.test(String(proposal.txHash))) fail('QUEUE_BINDING_INVALID', { field: 'proposal.txHash', got: String(proposal.txHash) });
+  if (!present(proposal?.at)) fail('QUEUE_BINDING_MISSING', { field: 'proposal.at' });
+  else if (consensusTime(proposal.at) === null) fail('QUEUE_BINDING_INVALID', { field: 'proposal.at', got: String(proposal.at) });
+
+  if (!present(parsed?.decision?.verdict)) fail('INTENT_DECISION_MISSING');
+
+  return { ok: failures.length === 0, failures };
+}
+
+/** Expectations for the payment, taken only from the anchored intent. */
+export function expectedFromIntent(parsed, { repayHash } = {}) {
+  return {
+    hash: repayHash,
+    contractId: parsed?.contractId,
+    contractEvm: parsed?.contractEvm,
+    borrower: parsed?.borrower,
+    key: parsed?.proposal?.key,
+    value: parsed?.proposal?.value,
+    eta: parsed?.proposal?.eta,
+    debt: parsed?.debt,
+    amount: parsed?.amount,
+    cap: parsed?.cap,
+  };
+}
+
+/**
  * The repayment record from the market, checked on its own terms against the
  * expectations the anchored intent fixed.
  *
@@ -52,6 +126,14 @@ export function verifyRepayment({ record, expected }) {
   const requiredExpectations = ['hash', 'contractId', 'contractEvm', 'borrower', 'key', 'value', 'eta', 'debt', 'amount', 'cap'];
   for (const field of requiredExpectations) {
     if (!present(expected?.[field])) fail('EXPECTED_FIELD_MISSING', { field });
+  }
+  // An expectation that is present but not a decimal integer is unusable: it
+  // came from a broken intent or a hardcoded guess, and BigInt would throw.
+  const bounded = {};
+  for (const field of ['debt', 'amount', 'cap']) {
+    if (!present(expected?.[field])) continue;
+    if (!numeric(expected[field])) { fail(`EXPECTED_${field.toUpperCase()}_INVALID`, { got: String(expected[field]) }); continue; }
+    bounded[field] = BigInt(expected[field]);
   }
 
   for (const [field, value] of Object.entries({
@@ -83,11 +165,11 @@ export function verifyRepayment({ record, expected }) {
   if (present(record.amount)) {
     try { amount = BigInt(record.amount); } catch { fail('RECORD_AMOUNT_MALFORMED', { got: record.amount }); }
     if (amount !== null && amount <= 0n) fail('RECORD_AMOUNT_NOT_POSITIVE', { got: amount.toString() });
-    if (amount !== null && present(expected?.amount) && amount !== BigInt(expected.amount)) {
-      fail('AMOUNT_DIFFERS_FROM_INTENT', { record: amount.toString(), intent: String(expected.amount) });
+    if (amount !== null && bounded.amount !== undefined && amount !== bounded.amount) {
+      fail('AMOUNT_DIFFERS_FROM_INTENT', { record: amount.toString(), intent: bounded.amount.toString() });
     }
-    if (amount !== null && present(expected?.cap) && amount > BigInt(expected.cap)) {
-      fail('AMOUNT_EXCEEDS_CAP', { amount: amount.toString(), cap: String(expected.cap) });
+    if (amount !== null && bounded.cap !== undefined && amount > bounded.cap) {
+      fail('AMOUNT_EXCEEDS_CAP', { amount: amount.toString(), cap: bounded.cap.toString() });
     }
   }
   if (present(record.log?.amount) && present(record.amount) && !eq(record.log.amount, record.amount)) {
@@ -104,10 +186,10 @@ export function verifyRepayment({ record, expected }) {
       const derived = BigInt(record.debtBefore) - BigInt(record.amount);
       if (BigInt(record.debtAfter) !== derived) fail('DEBT_ARITHMETIC_MISMATCH', { derived: derived.toString(), record: record.debtAfter });
     } catch { fail('DEBT_ARITHMETIC_MALFORMED'); }
-  } else if (present(record.amount) && present(record.debtAfter) && present(expected?.debt)) {
+  } else if (present(record.amount) && present(record.debtAfter) && bounded.debt !== undefined) {
     // The record may carry only its post-state; derive it from the bound debt.
     try {
-      const derived = BigInt(expected.debt) - BigInt(record.amount);
+      const derived = bounded.debt - BigInt(record.amount);
       if (BigInt(record.debtAfter) !== derived) fail('DEBT_ARITHMETIC_MISMATCH', { derived: derived.toString(), record: record.debtAfter });
     } catch { fail('DEBT_ARITHMETIC_MALFORMED'); }
   }
@@ -137,9 +219,24 @@ export function verifyOutcomeRecord({ outcome, intentRecord, repayAt, records, t
   if (!present(parsed.amount) || String(parsed.amount) !== String(intentRecord.parsed.amount)) failures.push({ code: 'OUTCOME_AMOUNT_DIFFERS_FROM_INTENT' });
   if (!present(parsed.repaidAmount) || String(parsed.repaidAmount) !== String(intentRecord.parsed.amount)) failures.push({ code: 'OUTCOME_REPAID_DIFFERS_FROM_INTENT' });
 
+  // The outcome must name the same borrower the intent fixed, and the same one
+  // the repayment actually credited.
+  if (!present(intentRecord.parsed?.borrower)) failures.push({ code: 'INTENT_BORROWER_MISSING' });
+  else {
+    if (!present(parsed.borrower)) failures.push({ code: 'OUTCOME_BORROWER_MISSING' });
+    else if (!eq(parsed.borrower, intentRecord.parsed.borrower)) failures.push({ code: 'OUTCOME_BORROWER_DIFFERS_FROM_INTENT', got: parsed.borrower });
+    if (!present(parsed.repaidBorrower)) failures.push({ code: 'OUTCOME_REPAID_BORROWER_MISSING' });
+    else if (!eq(parsed.repaidBorrower, intentRecord.parsed.borrower)) failures.push({ code: 'OUTCOME_REPAID_BORROWER_DIFFERS_FROM_INTENT', got: parsed.repaidBorrower });
+  }
+
   // The post-state the outcome claims must follow from the anchored debt and amount.
+  // A missing or non-numeric anchored debt is a failure, never a reason to skip
+  // the arithmetic: the outcome would otherwise "pass" by having nothing to check.
   if (!present(parsed.debtAfter)) failures.push({ code: 'OUTCOME_DEBT_MISSING' });
-  else if (present(intentRecord.parsed.debt) && /^\d+$/.test(String(intentRecord.parsed.debt)) && present(intentRecord.parsed.amount)) {
+  else if (!present(intentRecord.parsed?.debt)) failures.push({ code: 'INTENT_DEBT_MISSING' });
+  else if (!numeric(intentRecord.parsed.debt)) failures.push({ code: 'INTENT_DEBT_INVALID', got: String(intentRecord.parsed.debt) });
+  else if (!present(intentRecord.parsed?.amount) || !numeric(intentRecord.parsed.amount)) failures.push({ code: 'INTENT_AMOUNT_INVALID', got: intentRecord.parsed?.amount ?? null });
+  else {
     try {
       const derived = BigInt(intentRecord.parsed.debt) - BigInt(intentRecord.parsed.amount);
       if (BigInt(parsed.debtAfter) !== derived) failures.push({ code: 'OUTCOME_DEBT_ARITHMETIC_MISMATCH', derived: derived.toString(), got: parsed.debtAfter });

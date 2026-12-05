@@ -1,0 +1,127 @@
+{
+ "topic": "0.0.11743470",
+ "intentSeq": "2",
+ "outcomeSeq": 5,
+ "status": "PARTIAL",
+ "fullVerification": false,
+ "note": "PARTIAL is historical timestamping evidence from a real payment, not a full prospective proof; do not present it as VERIFIED",
+ "intent": {
+  "ok": false,
+  "failures": [
+   {
+    "code": "INTENT_FIELD_MISSING",
+    "field": "contractEvm"
+   },
+   {
+    "code": "INTENT_DEBT_INVALID",
+    "got": "undefined"
+   },
+   {
+    "code": "QUEUE_BINDING_MISSING",
+    "field": "proposal.txHash"
+   },
+   {
+    "code": "QUEUE_BINDING_MISSING",
+    "field": "proposal.at"
+   }
+  ],
+  "debt": "undefined",
+  "amount": "3380000",
+  "cap": "5000000",
+  "proposal": {
+   "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+   "value": "6800",
+   "eta": "1796467256"
+  }
+ },
+ "queue": null,
+ "repayment": {
+  "recordOk": true,
+  "recordFailures": [],
+  "intentBound": false,
+  "intentBoundFailures": [
+   {
+    "code": "EXPECTED_FIELD_MISSING",
+    "field": "contractEvm"
+   },
+   {
+    "code": "EXPECTED_DEBT_INVALID",
+    "got": "undefined"
+   },
+   {
+    "code": "DEBT_EXPECTATION_MISMATCH",
+    "got": "100000000"
+   }
+  ],
+  "hash": "0x804199da15a1ba72d70287fe510fd339d53750c256ce52fa7914ed8340d5bd0b",
+  "at": "1796466977.087045629",
+  "amount": "3380000"
+ },
+ "outcome": {
+  "ok": false,
+  "failures": [
+   {
+    "code": "INTENT_DEBT_INVALID",
+    "got": "undefined"
+   }
+  ],
+  "at": "1796467618.948304104"
+ },
+ "activation": {
+  "ok": false,
+  "failures": [
+   {
+    "code": "ACTIVATION_EXPECTED_MARKET_MISSING"
+   }
+  ],
+  "at": "1796467272.042047104"
+ },
+ "order": {
+  "ok": false,
+  "failures": [
+   {
+    "code": "ORDER_NOT_CHECKED"
+   }
+  ]
+ },
+ "failures": [
+  {
+   "code": "INTENT_FIELD_MISSING",
+   "field": "contractEvm"
+  },
+  {
+   "code": "INTENT_DEBT_INVALID",
+   "got": "undefined"
+  },
+  {
+   "code": "QUEUE_BINDING_MISSING",
+   "field": "proposal.txHash"
+  },
+  {
+   "code": "QUEUE_BINDING_MISSING",
+   "field": "proposal.at"
+  },
+  {
+   "code": "EXPECTED_FIELD_MISSING",
+   "field": "contractEvm"
+  },
+  {
+   "code": "EXPECTED_DEBT_INVALID",
+   "got": "undefined"
+  },
+  {
+   "code": "DEBT_EXPECTATION_MISMATCH",
+   "got": "100000000"
+  },
+  {
+   "code": "INTENT_DEBT_INVALID",
+   "got": "undefined"
+  },
+  {
+   "code": "ACTIVATION_EXPECTED_MARKET_MISSING"
+  },
+  {
+   "code": "ORDER_NOT_CHECKED"
+  }
+ ]
+}

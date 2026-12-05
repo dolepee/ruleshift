@@ -15,7 +15,8 @@
     "resume": "node scripts/resume-proof.mjs",
     "demo:resume": "node scripts/resume-proof.mjs --run fixtures/runs/rehearsal/run.json --records fixtures/runs/rehearsal",
     "fixture:rehearsal": "node scripts/make-rehearsal-fixture.mjs",
-    "smoke:offline": "node scripts/offline-smoke.mjs"
+    "smoke:offline": "node scripts/offline-smoke.mjs",
+    "verify:live": "node scripts/verify-hcs-run.mjs"
   },
   "repository": {
     "type": "git",

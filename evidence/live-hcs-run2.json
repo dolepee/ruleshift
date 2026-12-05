@@ -1,4 +1,7 @@
 {
+  "status": "PARTIAL",
+  "statusReason": "The anchored intent (sequence 2) has debt \"undefined\", no contractEvm and no queue binding (proposal.txHash / proposal.at). The repayment record is real and successful, but strict full prospective verification fails. This run is historical timestamping evidence only, not a full prospective proof.",
+  "fullVerification": false,
   "at": "2026-12-05T10:35:56.240Z",
   "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
   "topicId": "0.0.11743470",
@@ -45,5 +48,7 @@
   },
   "proof": true,
   "outcomeDigest": "8520c9c7cb02d2aab7f71b18dd014aef6f717d44893d02cb4e7f841e5e26a561",
-  "verified": true
+  "verified": true,
+  "contractId": "0.0.11729190",
+  "payer": "0.0.11726086"
 }

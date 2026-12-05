@@ -1,6 +1,6 @@
 {
   "status": "PASSED",
-  "ranAt": "2026-12-05T10:17:23.141Z",
+  "ranAt": "2026-12-05T11:17:23.175Z",
   "dryRun": {
     "code": 0,
     "status": "DRY_RUN",
@@ -151,7 +151,7 @@
         "queued": true,
         "used": false
       },
-      "lastDebtRead": 1796465781,
+      "lastDebtRead": 1796469381,
       "ageSeconds": 60,
       "remainingCap": "5000000"
     }

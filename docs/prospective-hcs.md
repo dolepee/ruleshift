@@ -1,6 +1,50 @@
 # Prospective HCS intent and linked outcome
 
-Status: offline implementation, deterministic tests, no testnet writes yet.
+Status: offline implementation and deterministic tests. One live testnet run on
+2026-12-05 is **PARTIAL** — a real repayment with historical timestamping value,
+not a full prospective proof. See [the live run](#live-run-2026-12-05--partial)
+and keep it separate from the original matched proof when citing evidence.
+
+## Live run, 2026-12-05 — PARTIAL
+
+A single testnet run reached topic `0.0.11743470`: intent at sequence 2, outcome at
+sequence 5, a successful repayment of 3,380,000 tinybars (0.0338 HBAR) at
+`0x804199da…d5bd0b`, and a successful activation. The payment, its amount,
+borrower and the tuple it carried are real, and the outcome at sequence 5 links to
+the intent it names.
+
+It is not a full prospective proof, and the evidence says so:
+
+- the anchored intent carries `"debt":"undefined"` — the live driver read the
+  borrower's debt from a failed call and stringified the result;
+- it has no `contractEvm`, so it does not bind the market address it paid;
+- it has no `proposal.txHash` or `proposal.at`, so it carries no queue binding and
+  its order cannot be checked against the queue transaction.
+
+Strict verification therefore returns `PARTIAL` and exits non-zero:
+
+```
+npm run verify:live     # read-only; no key, no send
+```
+
+`scripts/verify-hcs-run.mjs` takes identifiers only from the run file. It reads the
+intent at its exact sequence, fetches the queue transaction by the hash the intent
+itself carries, and derives every payment expectation from the anchored intent. A
+missing or non-numeric debt, or a missing queue binding, is a failure — never a
+skipped arithmetic check, and never a hardcoded constant. Earlier versions of this
+script compared against a hardcoded debt and injected the expected hash into the
+record it reported; both are gone.
+
+The raw mirror responses — the five topic messages as base64 and the contract
+results for the queue, refresh, repayment and activation — are preserved verbatim
+in `evidence/live-hcs-raw.json`. `evidence/live-hcs-run2.json` keeps the run facts
+and carries `status: "PARTIAL"`.
+
+For judge references: the prospective mechanism's clean evidence is the
+deterministic suite, `npm run smoke:offline` and the checked-in rehearsal resume.
+The original matched proof (`evidence/matched-run.json`, `npm run proof`) is a
+separate, unchanged artifact. Do not cite the live run as `VERIFIED`, do not merge
+this branch on the strength of it, and do not rewrite or amend the topic.
 
 ## Flow
 
@@ -225,16 +269,17 @@ payment; `--send` is refused. The rehearsal fixture under
 `fixtures/runs/rehearsal/` is synthetic and says so in `run.json` — it exists so
 the command has a checked-in input and a deterministic expected verdict.
 
-## Live run blockers
+## Live path status
 
-The live path stays parked until the exact-sequence read, the read-only resume
-command and the existing gates have all been reviewed. No testnet write has been
-made.
+The live path stays parked. The 2026-12-05 attempt spent 0.6515 HBAR on retries and
+produced no messages; the later PARTIAL run above is the only live repayment and it
+fails strict verification. A clean run still needs:
 
 1. An HCS topic in the payer's account, and its topic id.
 2. Operator key for the payer, used only to submit messages and to pay; the owner
    holds it, and it never enters the repository or a browser.
-3. An agreed HBAR cap (1 HBAR suggested) before any write.
-4. A fresh queued proposal and a funded borrower: the recorded market's cumulative
-   cap for that borrower is already spent, so the run needs a new proposal and a
-   borrower with an unspent cap.
+3. An agreed HBAR cap before any write.
+4. A fresh queued proposal and a funded borrower with an unspent cap, plus a fresh
+   debt snapshot.
+5. A preflight that refuses before the first write when any measured bound would
+   breach the ceiling.
