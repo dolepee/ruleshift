@@ -3,33 +3,90 @@
 // Submitting needs an operator key and is only wired for testnet. Reading needs
 // nothing but HTTP: the mirror node is the source of truth for topic, payer,
 // sequence and consensus timestamp, so a submitter's own claim is never trusted.
+//
+// Every network call here is fail-closed: a client must prove it is testnet, a
+// message must carry its topic and payer, and a read is retried a bounded number
+// of times because a mirror that is a few seconds behind is normal. Reads are
+// safe to retry; a send is not, and nothing in this module retries one.
 
 const MIRROR = process.env.MIRROR_URL ?? 'https://testnet.mirrornode.hedera.com';
 
-export async function submitMessage({ topicId, message, client }) {
+/** Refuse any client that is not explicitly Hedera testnet. */
+export function assertTestnetClient(client) {
+  const ledger = client?.ledgerId?.toString?.();
+  if (ledger !== 'testnet') {
+    throw new Error(`refusing a non-testnet client (ledger ${ledger ?? 'unknown'})`);
+  }
+  return client;
+}
+
+/** Explicit fee ceilings. Returns the client so a runner cannot skip it. */
+export async function setTestnetFeeLimits(client, maxHbar) {
+  const hbar = Number(maxHbar);
+  if (!Number.isFinite(hbar) || hbar <= 0) throw new Error(`invalid max fee ${maxHbar}`);
   const sdk = await import('@hashgraph/sdk');
-  const { TopicMessageSubmitTransaction } = sdk;
-  const tx = await new TopicMessageSubmitTransaction()
+  const { Hbar } = sdk;
+  client.setMaxTransactionFee(new Hbar(hbar));
+  client.setMaxQueryPayment(new Hbar(Math.min(hbar, 1)));
+  return client;
+}
+
+export async function submitMessage({ topicId, message, client, maxTransactionFeeHbar }) {
+  assertTestnetClient(client);
+  const sdk = await import('@hashgraph/sdk');
+  const { TopicMessageSubmitTransaction, Hbar } = sdk;
+  const fee = Number(maxTransactionFeeHbar);
+  if (!Number.isFinite(fee) || fee <= 0) throw new Error('submitMessage requires an explicit max transaction fee');
+  const tx = new TopicMessageSubmitTransaction()
     .setTopicId(topicId)
     .setMessage(message)
-    .execute(client);
-  const receipt = await tx.getReceipt(client);
+    .setMaxTransactionFee(new Hbar(fee));
+  const sent = await tx.execute(client);
+  // The hash is what a reconciler needs; it exists before the receipt does.
+  const transactionId = String(sent.transactionId ?? '');
+  const receipt = await sent.getReceipt(client);
   return {
     topicId: String(topicId),
     sequence: String(receipt.topicSequenceNumber ?? ''),
-    transactionId: String(tx.transactionId ?? ''),
+    transactionId,
     at: null, // filled by the mirror read, never from the client
   };
 }
 
-export async function readTopicMessages(topicId, { limit = 100 } = {}) {
+/** Sleep helper for read retries. Never used around a send. */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Retry a read-only operation on transport failure or an empty-but-not-final
+ * answer. `isFinal` lets a caller stop early on a definite answer (for example a
+ * rejected transaction is final; an unindexed one is not).
+ */
+export async function retryRead(fn, { attempts = 6, delayMs = 1500, isFinal = () => true } = {}) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const value = await fn(attempt);
+      if (isFinal(value)) return { ok: true, value, attempts: attempt };
+      lastError = new Error('read not final yet');
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt < attempts) await sleep(delayMs * attempt);
+  }
+  return { ok: false, error: String(lastError?.message ?? lastError) };
+}
+
+export async function readTopicMessages(topicId, { limit = 100, attempts = 6 } = {}) {
   const out = [];
   let url = `${MIRROR}/api/v1/topics/${topicId}/messages?limit=${limit}&order=asc`;
   while (url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`mirror ${res.status} for topic ${topicId}`);
-    const body = await res.json();
-    for (const m of body.messages ?? []) {
+    const page = await retryRead(async () => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`mirror ${res.status} for topic ${topicId}`);
+      return res.json();
+    }, { attempts });
+    if (!page.ok) throw new Error(page.error);
+    for (const m of page.value.messages ?? []) {
       out.push({
         topicId,
         sequence: String(m.sequence_number),
@@ -38,7 +95,7 @@ export async function readTopicMessages(topicId, { limit = 100 } = {}) {
         contents: Buffer.from(m.message, 'base64').toString('utf8'),
       });
     }
-    url = body.links?.next ? MIRROR + body.links.next : null;
+    url = page.value.links?.next ? MIRROR + page.value.links.next : null;
   }
   return out;
 }

@@ -1,6 +1,9 @@
 // Execution and proof are separate. Execution writes the intent first, re-reads
 // every guard, sends exactly one payment and persists its hash before waiting.
 // Proof is then built from mirror records, never from what the sender claims.
+//
+// Every expectation used after the send is read back out of the anchored intent,
+// so a mutated `decision` object cannot widen what the proof accepts.
 
 import { buildIntent, buildOutcome, verifyOrder } from './hcs-intent.mjs';
 import { findIntentRecord, verifyRepayment, verifyOutcomeRecord, checkActivation } from './proof.mjs';
@@ -12,23 +15,31 @@ export const ABORT = {
   STALE_STATE: 'STALE_STATE',
   GUARD_FAILED: 'GUARD_FAILED',
   UNKNOWN_SEND: 'UNKNOWN_SEND',
+  EVIDENCE_UNSTORED: 'EVIDENCE_UNSTORED',
   PAID_BUT_UNPROVEN: 'PAID_BUT_UNPROVEN',
   OUTCOME_UNANCHORED: 'OUTCOME_UNANCHORED',
   ORDER_VIOLATION: 'ORDER_VIOLATION',
 };
 
 const required = (v) => v !== undefined && v !== null && v !== '';
+const eq = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 export async function runProspective(input) {
   const { decision, context, hcs, guards, pay, store, fetchRepay, fetchActivation, now } = input;
   if (decision.verdict !== 'REPAY') return { status: 'NO_PAYMENT', reason: decision.verdict };
 
   // Pre-sign: exact expectations must exist before anything is written.
-  if (!required(decision.expectedDebt) || !required(context.proposal.key) || !required(context.proposal.eta)) {
-    return { status: 'ABORTED', code: ABORT.GUARD_FAILED, reason: 'missing expected debt, key or ETA' };
+  if (!required(decision.expectedDebt) || !required(decision.amount) || !required(context.proposal.key) || !required(context.proposal.eta)) {
+    return { status: 'ABORTED', code: ABORT.GUARD_FAILED, reason: 'missing expected debt, amount, key or ETA' };
+  }
+  if (!/^\d+$/.test(String(decision.amount)) || BigInt(decision.amount) <= 0n) {
+    return { status: 'ABORTED', code: ABORT.GUARD_FAILED, reason: 'repayment must be a positive integer' };
+  }
+  if (!required(decision.cap) || BigInt(decision.cap) < BigInt(decision.amount)) {
+    return { status: 'ABORTED', code: ABORT.GUARD_FAILED, reason: 'the cap does not cover the exact repayment' };
   }
 
-  const intent = buildIntent({ ...context, amount: decision.amount, cap: decision.cap, decision });
+  const intent = buildIntent({ ...context, expectedDebt: decision.expectedDebt, amount: decision.amount, cap: decision.cap, decision });
 
   // 1. Intent on the trusted topic.
   try {
@@ -38,7 +49,12 @@ export async function runProspective(input) {
   }
 
   // 2. Prove it exists on the topic with the right payer and intact bytes.
-  const records = await hcs.readAll();
+  let records;
+  try {
+    records = await hcs.readAll();
+  } catch (error) {
+    return { status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, note: 'the intent was submitted but the topic could not be read', error: String(error).slice(0, 160) };
+  }
   const found = findIntentRecord(intent, records, { topicId: context.topicId, payer: context.payer });
   if (!found.ok) return { status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, failures: found.failures };
 
@@ -46,28 +62,60 @@ export async function runProspective(input) {
   const queueFirst = verifyOrderPart(context.proposalAt, found.record.consensusTimestamp);
   if (!queueFirst) return { status: 'ABORTED', code: ABORT.INTENT_ORDER, intent, proposalAt: context.proposalAt, intentAt: found.record.consensusTimestamp };
 
-  // 4. Re-read every guard after the intent finalises.
-  const fresh = await guards.recheck();
-  if (!fresh || fresh.ok !== true) {
-    return { status: 'ABORTED', code: ABORT.STALE_STATE, intent, reason: fresh?.reason ?? 'guard-recheck-failed' };
+  // 4. Re-read every guard after the intent finalises. A read error is not a pass.
+  let fresh;
+  try {
+    fresh = await guards.recheck();
+  } catch (error) {
+    return { status: 'ABORTED', code: ABORT.STALE_STATE, intent, reason: 'guard re-read failed', error: String(error).slice(0, 160) };
   }
-  const guardFailure = compareGuards(fresh, decision, context);
+  const guardFailure = compareGuards(fresh, intent);
+  if (!fresh || fresh.ok !== true) return { status: 'ABORTED', code: ABORT.STALE_STATE, intent, reason: fresh?.reason ?? 'guard recheck not ok' };
   if (guardFailure) return { status: 'ABORTED', code: ABORT.GUARD_FAILED, intent, reason: guardFailure };
 
   // 5. One payment. The hash is persisted before the receipt is awaited, so an
   //    error afterwards is "unknown", never "did not happen".
-  let hash = null;
+  let hash;
   try {
-    hash = await pay(decision.amount);
+    hash = await pay(intent.amount);
   } catch (error) {
     return { status: 'UNKNOWN_SEND', code: ABORT.UNKNOWN_SEND, intent, error: String(error).slice(0, 160), note: 'reconcile with the mirror; do not resend' };
   }
   if (!hash) return { status: 'UNKNOWN_SEND', code: ABORT.UNKNOWN_SEND, intent, note: 'no hash returned; reconcile, do not resend' };
-  await store.persist({ hash, intentDigest: intent.digest, at: new Date(now ?? Date.now()).toISOString() });
+
+  // The send happened. From here every failure is reported with the known hash.
+  try {
+    await store.persist({ hash, intentDigest: intent.digest, at: new Date(now ?? Date.now()).toISOString() });
+  } catch (error) {
+    return {
+      status: 'PAID_BUT_UNPROVEN', code: ABORT.EVIDENCE_UNSTORED, intent, txHash: hash,
+      note: 'the payment was sent but its evidence record could not be persisted; reconcile from the mirror with this hash, never resend',
+      error: String(error).slice(0, 160),
+    };
+  }
+
+  // Expectations come from the anchored intent, not from the caller's object.
+  const expected = {
+    hash,
+    contractId: intent.contractId,
+    contractEvm: intent.contractEvm,
+    borrower: intent.borrower,
+    key: intent.proposal.key,
+    value: intent.proposal.value,
+    eta: intent.proposal.eta,
+    debt: intent.debt,
+    amount: intent.amount,
+    cap: intent.cap,
+  };
 
   // 6. Prove the payment from its own record.
-  const repayRecord = await fetchRepay(hash);
-  const repay = verifyRepayment({ record: repayRecord, contractId: context.contractId, contractEvm: context.contractEvm, borrower: context.borrower, proposal: { ...context.proposal, debt: decision.expectedDebt }, expectedAmount: decision.amount });
+  let repayRecord;
+  try {
+    repayRecord = await fetchRepay(hash);
+  } catch (error) {
+    return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, note: 'the payment hash exists but its record could not be read; reconcile, do not resend', error: String(error).slice(0, 160) };
+  }
+  const repay = verifyRepayment({ record: repayRecord, expected });
   if (!repay.ok) {
     return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, failures: repay.failures, note: 'the payment hash exists; do not resend, reconcile the record instead' };
   }
@@ -80,7 +128,12 @@ export async function runProspective(input) {
     return { status: 'OUTCOME_UNANCHORED', code: ABORT.OUTCOME_UNANCHORED, intent, txHash: hash, outcome, note: 'payment stands; re-anchor the outcome, never re-pay', error: String(error).slice(0, 160) };
   }
 
-  const after = await hcs.readAll();
+  let after;
+  try {
+    after = await hcs.readAll();
+  } catch (error) {
+    return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, outcome, note: 'the outcome was submitted but the topic could not be read back; re-anchor or reconcile, never re-pay', error: String(error).slice(0, 160) };
+  }
   const outcomeCheck = verifyOutcomeRecord({ outcome, intentRecord: { ...found, parsed: found.parsed }, repayAt: repay.at, records: after, topicId: context.topicId, payer: context.payer });
   if (!outcomeCheck.ok) {
     return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, outcome, failures: outcomeCheck.failures };
@@ -89,9 +142,22 @@ export async function runProspective(input) {
   // 8. Activation is fetched only once it exists; missing is pending, not a lie.
   let activation = { pending: true };
   if (fetchActivation) {
-    const rec = await fetchActivation();
+    let rec;
+    try {
+      rec = await fetchActivation();
+    } catch (error) {
+      return {
+        status: 'PENDING_ACTIVATION', intent, txHash: hash, repayAt: repayRecord.timestamp, outcome,
+        outcomeAt: outcomeCheck.record.consensusTimestamp, activation: null, activationUnread: true,
+        note: 'the activation record could not be read; this is not proof either way, and nothing should be resent',
+        error: String(error).slice(0, 160),
+      };
+    }
     if (rec) {
-      activation = checkActivation({ record: rec, repayAt: repay.at, contractEvm: context.contractEvm });
+      activation = checkActivation({
+        record: rec, repayAt: repay.at, contractEvm: intent.contractEvm, contractId: intent.contractId,
+        key: intent.proposal.key, value: intent.proposal.value,
+      });
       if (!activation.ok) {
         return {
           status: 'PAID_BUT_UNPROVEN',
@@ -119,21 +185,67 @@ function verifyOrderPart(a, b) {
   return x !== null && y !== null && x < y;
 }
 
-function compareGuards(fresh, decision, context) {
-  if (String(fresh.debt) !== String(decision.expectedDebt)) return 'debt changed after intent';
-  if (String(fresh.proposal?.value) !== String(context.proposal.value)) return 'queue value changed after intent';
-  if (String(fresh.proposal?.eta) !== String(context.proposal.eta)) return 'queue eta changed after intent';
-  if (fresh.proposal?.used) return 'proposal already used';
-  if (fresh.lastDebtRead === undefined || fresh.lastDebtRead === null) return 'freshness missing';
-  if (Number(fresh.lastDebtRead) > 900 && Number(fresh.ageSeconds ?? 0) > 900) return 'stale debt snapshot';
-  if (fresh.remainingCap !== undefined && BigInt(fresh.remainingCap) < BigInt(decision.amount)) return 'cap exhausted';
-  return null;
+/**
+ * Every guard is a positive statement. Missing evidence fails; it never passes
+ * by default, and the values compared are the ones the intent anchored.
+ */
+export function compareGuards(fresh, intent) {
+  if (!fresh || fresh.ok !== true) return fresh?.reason ?? 'guard recheck not ok';
+  const problems = [];
+
+  if (!required(fresh.proposal?.key)) problems.push('proposal key missing');
+  else if (!eq(fresh.proposal.key, intent.proposal.key)) problems.push('proposal key changed');
+
+  if (fresh.proposal?.queued !== true) problems.push('proposal not queued');
+  if (fresh.proposal?.used !== false) problems.push('proposal not explicitly unused');
+
+  if (!required(fresh.proposal?.value)) problems.push('queue value missing');
+  else if (String(fresh.proposal.value) !== intent.proposal.value) problems.push('queue value changed');
+
+  if (!required(fresh.proposal?.eta)) problems.push('queue eta missing');
+  else if (String(fresh.proposal.eta) !== intent.proposal.eta) problems.push('queue eta changed');
+
+  if (!required(fresh.debt)) problems.push('debt missing');
+  else if (String(fresh.debt) !== intent.debt) problems.push('debt changed');
+
+  const age = Number(fresh.ageSeconds);
+  if (!Number.isFinite(age) || age < 0 || age > 900) problems.push('debt snapshot age missing, negative or over 900s');
+
+  if (!required(fresh.remainingCap)) problems.push('remaining cap missing');
+  else {
+    let cap = null;
+    try { cap = BigInt(fresh.remainingCap); } catch { problems.push('remaining cap malformed'); }
+    if (cap !== null) {
+      if (cap < 0n) problems.push('remaining cap negative');
+      if (cap < BigInt(intent.amount)) problems.push('remaining cap below the exact repayment');
+    }
+  }
+
+  return problems.length ? problems.join('; ') : null;
 }
 
 /** Reconcile an uncertain send without ever resending. */
 export async function reconcile(hash, fetchRepay, context) {
-  const record = await fetchRepay(hash);
+  if (!required(hash)) return { status: 'STILL_UNKNOWN', note: 'no hash to reconcile against' };
+  let record;
+  try {
+    record = await fetchRepay(hash);
+  } catch (error) {
+    return { status: 'STILL_UNKNOWN', error: String(error).slice(0, 160) };
+  }
   if (!record) return { status: 'STILL_UNKNOWN' };
-  const v = verifyRepayment({ record, contractId: context.contractId, contractEvm: context.contractEvm, borrower: context.borrower, proposal: { ...context.proposal, debt: context.expectedDebt }, expectedAmount: context.expectedAmount });
+  const expected = {
+    hash,
+    contractId: context.contractId,
+    contractEvm: context.contractEvm,
+    borrower: context.borrower,
+    key: context.proposal?.key,
+    value: context.proposal?.value,
+    eta: context.proposal?.eta,
+    debt: context.expectedDebt,
+    amount: context.expectedAmount,
+    cap: context.cap,
+  };
+  const v = verifyRepayment({ record, expected });
   return v.ok ? { status: 'PAID_AND_PROVEN', at: record.timestamp } : { status: 'PAID_BUT_UNPROVEN', failures: v.failures };
 }

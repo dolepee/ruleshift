@@ -9,7 +9,9 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "gate": "node scripts/preflight-transcript.mjs",
-    "agent": "node scripts/agent.mjs"
+    "agent": "node scripts/agent.mjs",
+    "prospective": "node scripts/prospective-run.mjs",
+    "proof": "node scripts/proof-check.mjs"
   },
   "repository": {
     "type": "git",
