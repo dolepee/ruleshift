@@ -17,9 +17,11 @@ If you borrow against crypto, a change in lending rules can put your loan at ris
 
 ## Proven on Hedera testnet
 
-**Latest combined run.** Two matched loans in a separate test market began at **1.043496**. HCS recorded intent about **37 seconds** before a **0.0338 test HBAR** repayment. The 68% threshold activated about **8 minutes 15 seconds** after payment. At the same activation block **43973354**, the protected loan was **1.020000** and the untouched loan **0.985524**. The untouched loan became eligible for liquidation but was not liquidated.
+**Latest combined run.** Two matched loans in a separate test market began at **1.043496**. HCS recorded intent about **37 seconds** before a **0.0338 test HBAR** repayment. The 68% threshold activated about **8 minutes 15 seconds** after payment. At the same activation block **43973354**, the protected loan was **1.020000** and the untouched loan **0.985524**. The [latest Receipts card](https://ruleshift-analyze-preview.qdworld001.workers.dev/evidence/#combined-title) verifies both historical loan balances; `node scripts/verify-matched-balances.mjs` runs the same read-only check. The untouched loan became eligible for liquidation but was not liquidated.
 
 [Intent · 8](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/8) · [Payment](https://hashscan.io/testnet/transaction/0x87b8aac3b33608a39ec3195e0729303bc0311e00ea6bf53611d796e5c1dbcfe3) · [Outcome · 9](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/9) · [Activation](https://hashscan.io/testnet/transaction/0xedee08b092eb7f1da9565cc98456d678aaa4a38c021455181db299c51f9a73cb).
+
+[HCS sequence 10](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/10) repeats sequence 9’s outcome with identical bytes and the same repayment transaction. It is not a second payment. The existing `npm run verify:live` defaults to the earlier HCS 6/7 run, not this matched-loan run.
 
 **Earlier recorded replay.** Two identical loans at a 72% liquidation threshold, one cut to 68%, no price move:
 
