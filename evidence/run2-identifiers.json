@@ -1,0 +1,12 @@
+{
+  "note": "Identifiers only. Every expectation is read back from the anchored intent and the mirror records, never from this file.",
+  "topicId": "0.0.11743470",
+  "contractId": "0.0.11729190",
+  "market": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "payer": "0.0.11726086",
+  "borrower": "0xf7B6dE58C7a08F38F46Ab445D57eb427FD634462",
+  "intentSeq": "6",
+  "repayHash": "0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e",
+  "outcomeSeq": "7",
+  "activationHash": "0x1e45961ea48e9190a779a00beaada0e414633dd90ccaddc5a569d428e8c8c347"
+}
