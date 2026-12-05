@@ -122,8 +122,14 @@ activation.
   signer to be the market's `agent`, and applies explicit `Hbar` transaction and
   query fee ceilings.
 - Read-only calls retry with bounded backoff; a send is never retried.
+- Proof starts from the SDK receipt's exact topic sequence. The runner waits for
+  those exact bytes to index (`/topics/{id}/messages/{seq}`) and checks the
+  sequence, contents, topic and payer. A topic listing that merely looks healthy
+  is not treated as proof that the new message is there.
 - The payment returns its hash before the receipt is awaited, and the hash is
-  fsynced to `evidence/prospective-store.jsonl` before any further read.
+  fsynced to `evidence/prospective-store.jsonl` before any further read. The run
+  file (`--run-out`, default `evidence/prospective-run.json`) records the exact
+  intent sequence, repayment hash and outcome sequence as each one exists.
 - A keyless preflight never calls a model: pass `--decision` with `--no-model`, or
   `--fixture-model` with `--notice`. Without either it refuses.
 
@@ -146,24 +152,47 @@ market cannot be mistaken for this run's.
 node scripts/offline-smoke.mjs     # or: npm run smoke:offline
 ```
 
-Runs the real CLI against loopback mirror and RPC servers: a keyless
+Runs the real CLIs against loopback mirror and RPC servers: a keyless
 `--decision` preflight with the queue transaction bound (`DRY_RUN`, exit 0), the
-same run without `--proposal-tx` (`DRY_RUN_BLOCKED`, exit 3), and a raw
-`--proposal-at` (refused, exit 2). No key is read, no message is submitted and no
-transaction is signed. `--offline-smoke` is loopback-only and cannot be combined
-with `--send`.
+same run without `--proposal-tx` (`DRY_RUN_BLOCKED`, exit 3), a raw
+`--proposal-at` (refused, exit 2), and the read-only resume command below on the
+checked-in rehearsal fixture (`VERIFIED`, exit 0). No key is read, no message is
+submitted and no transaction is signed. `--offline-smoke` is loopback-only and
+cannot be combined with `--send`.
 
-Dry run against the recorded market (testnet, read-only):
+Dry run against the recorded market (testnet, read-only), from the checked-in
+sample input:
 
 ```
-node scripts/prospective-run.mjs --decision tmp/decision.json \
+node scripts/prospective-run.mjs --decision fixtures/decision-sample.json --no-model \
   --proposal-tx <queue hash> --topic 0.0.999001 --payer 0.0.11726386
 ```
 
-It prints the queue binding, the aggregate budget, the intent it would write and
-every guard that blocks the run.
+`fixtures/decision-sample.json` is a sample decision, not authority: the queue
+transaction hash still has to be bound from the mirror. The command prints the
+queue binding, the aggregate budget, the intent it would write and every guard
+that blocks the run.
+
+### Read-only resume
+
+```
+npm run demo:resume     # checked-in rehearsal fixture, no network
+node scripts/resume-proof.mjs --run evidence/prospective-run.json
+```
+
+`resume-proof.mjs` takes only the saved identifiers and reads: the intent at its
+exact sequence, the repayment by hash, and the activation for that same key,
+value and time. It reports `VERIFIED`, `PENDING_ACTIVATION` or `UNPROVEN`. It has
+no key, no client and no submit call, so it cannot send a second message or a
+payment; `--send` is refused. The rehearsal fixture under
+`fixtures/runs/rehearsal/` is synthetic and says so in `run.json` — it exists so
+the command has a checked-in input and a deterministic expected verdict.
 
 ## Live run blockers
+
+The live path stays parked until the exact-sequence read, the read-only resume
+command and the existing gates have all been reviewed. No testnet write has been
+made.
 
 1. An HCS topic in the payer's account, and its topic id.
 2. Operator key for the payer, used only to submit messages and to pay; the owner

@@ -1,6 +1,6 @@
 {
   "status": "PASSED",
-  "ranAt": "2026-12-05T08:19:29.243Z",
+  "ranAt": "2026-12-05T08:46:33.516Z",
   "dryRun": {
     "code": 0,
     "status": "DRY_RUN",
@@ -71,8 +71,8 @@
       },
       "noticeHash": "aa11",
       "createdAt": "2026-12-05T07:00:00Z",
-      "nonce": "smoke-1",
-      "digest": "4e04254dabdbae7e570fc804d4702a884704f770b5e4620877423b24b45afaa3"
+      "nonce": "sample-1",
+      "digest": "7651d29ebd98b53583dfa8c8d62f3c3809af3c72248bc583d0b2f5c5355b4824"
     },
     "guards": {
       "ok": true,
@@ -84,7 +84,7 @@
         "queued": true,
         "used": false
       },
-      "lastDebtRead": 1796458708,
+      "lastDebtRead": 1796460332,
       "ageSeconds": 60,
       "remainingCap": "5000000"
     }
@@ -97,6 +97,13 @@
   "rawTimestamp": {
     "code": 2,
     "refused": "{\"status\":\"REFUSED\",\"reason\":\"--proposal-at is not authority; pass --proposal-tx <queue transaction hash>\"}"
+  },
+  "resume": {
+    "code": 0,
+    "status": "VERIFIED",
+    "repayAt": "1796400120.500000000",
+    "activationAt": "1796400300.750000000",
+    "amount": "3380000"
   },
   "failures": []
 }

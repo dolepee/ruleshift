@@ -76,6 +76,40 @@ export async function retryRead(fn, { attempts = 6, delayMs = 1500, isFinal = ()
   return { ok: false, error: String(lastError?.message ?? lastError) };
 }
 
+export function toTopicRecord(topicId, body) {
+  return {
+    topicId: String(body.topic_id ?? topicId),
+    sequence: String(body.sequence_number),
+    consensusTimestamp: body.consensus_timestamp,
+    payerAccountId: body.payer_account_id,
+    contents: Buffer.from(body.message, 'base64').toString('utf8'),
+  };
+}
+
+/**
+ * Read one exact topic sequence. The submitter's receipt is the only thing that
+ * says which sequence its message got, so proof starts from that number and
+ * waits for those exact bytes, rather than scanning a topic that merely looks
+ * healthy: a listing can be complete and still be missing the new message.
+ *
+ * Read-only. Retries the read, never a send.
+ */
+export async function readTopicMessage(topicId, sequence, { attempts = 10, delayMs = 1500 } = {}) {
+  if (!/^\d+$/.test(String(sequence ?? ''))) throw new Error(`a numeric topic sequence is required, got ${sequence}`);
+  const url = `${MIRROR}/api/v1/topics/${topicId}/messages/${sequence}`;
+  const page = await retryRead(async () => {
+    const res = await fetch(url);
+    if (res.status === 404) throw new Error(`sequence ${sequence} not indexed yet`);
+    if (!res.ok) throw new Error(`mirror ${res.status} for topic ${topicId} sequence ${sequence}`);
+    const body = await res.json();
+    if (!body?.message) throw new Error('an indexed message without contents');
+    return body;
+  }, { attempts, delayMs });
+  if (!page.ok) return { ok: false, attempts, error: page.error };
+  const m = page.value;
+  return { ok: true, attempts: page.attempts, record: toTopicRecord(topicId, m) };
+}
+
 export async function readTopicMessages(topicId, { limit = 100, attempts = 6 } = {}) {
   const out = [];
   let url = `${MIRROR}/api/v1/topics/${topicId}/messages?limit=${limit}&order=asc`;

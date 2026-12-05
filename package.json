@@ -12,6 +12,9 @@
     "agent": "node scripts/agent.mjs",
     "prospective": "node scripts/prospective-run.mjs",
     "proof": "node scripts/proof-check.mjs",
+    "resume": "node scripts/resume-proof.mjs",
+    "demo:resume": "node scripts/resume-proof.mjs --run fixtures/runs/rehearsal/run.json --records fixtures/runs/rehearsal",
+    "fixture:rehearsal": "node scripts/make-rehearsal-fixture.mjs",
     "smoke:offline": "node scripts/offline-smoke.mjs"
   },
   "repository": {

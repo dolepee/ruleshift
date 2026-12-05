@@ -25,7 +25,7 @@ const required = (v) => v !== undefined && v !== null && v !== '';
 const eq = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 export async function runProspective(input) {
-  const { decision, context, hcs, guards, pay, store, fetchRepay, fetchActivation, now } = input;
+  const { decision, context, hcs, guards, pay, store, fetchRepay, fetchActivation, now, onProgress = () => {} } = input;
   if (decision.verdict !== 'REPAY') return { status: 'NO_PAYMENT', reason: decision.verdict };
 
   // Pre-sign: exact expectations must exist before anything is written.
@@ -44,23 +44,40 @@ export async function runProspective(input) {
   }
 
   const intent = buildIntent({ ...context, expectedDebt: decision.expectedDebt, amount: decision.amount, cap: decision.cap, decision });
+  // Progress reporting is a convenience for the resume file. It must never turn
+  // a completed step into a failure: the fsynced store row is the real handle.
+  const progress = async (event) => { try { await onProgress(event); } catch { /* keep going */ } };
 
-  // 1. Intent on the trusted topic.
+  // 1. Intent on the trusted topic. The receipt names the exact sequence; that
+  //    number is the only claim about where our bytes landed.
+  let submitted;
   try {
-    await hcs.submit(intent);
+    submitted = await hcs.submit(intent);
   } catch (error) {
     return { status: 'ABORTED', code: ABORT.HCS_INTENT_FAILED, intent, error: String(error).slice(0, 160) };
   }
+  if (!required(submitted?.sequence)) {
+    return { status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, note: 'the intent was submitted but the receipt named no topic sequence; reconcile the topic, do not resend' };
+  }
 
-  // 2. Prove it exists on the topic with the right payer and intact bytes.
+  // 2. Wait for that exact sequence and prove its bytes, payer and topic. A
+  //    healthy-looking topic listing is not proof that this message is indexed.
   let records;
   try {
-    records = await hcs.readAll();
+    records = await hcs.readSequence(submitted.sequence);
   } catch (error) {
-    return { status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, note: 'the intent was submitted but the topic could not be read', error: String(error).slice(0, 160) };
+    return {
+      status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, sequence: String(submitted.sequence),
+      note: `the intent was submitted at sequence ${submitted.sequence} but those bytes are not indexed yet; reconcile by sequence, do not resend`,
+      error: String(error).slice(0, 160),
+    };
   }
   const found = findIntentRecord(intent, records, { topicId: context.topicId, payer: context.payer });
-  if (!found.ok) return { status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, failures: found.failures };
+  if (!found.ok) return { status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, sequence: String(submitted.sequence), failures: found.failures };
+  if (String(found.record?.sequence) !== String(submitted.sequence)) {
+    return { status: 'ABORTED', code: ABORT.INTENT_UNPROVEN, intent, sequence: String(submitted.sequence), failures: [{ code: 'SEQUENCE_MISMATCH', got: found.record?.sequence }] };
+  }
+  await progress({ stage: 'INTENT_ANCHORED', topicId: context.topicId, payer: context.payer, sequence: String(submitted.sequence), digest: intent.digest, at: found.record.consensusTimestamp });
 
   // 3. The queued change must precede the intent, by the queue transaction's
   //    own consensus time as bound into the intent.
@@ -87,6 +104,7 @@ export async function runProspective(input) {
     return { status: 'UNKNOWN_SEND', code: ABORT.UNKNOWN_SEND, intent, error: String(error).slice(0, 160), note: 'reconcile with the mirror; do not resend' };
   }
   if (!hash) return { status: 'UNKNOWN_SEND', code: ABORT.UNKNOWN_SEND, intent, note: 'no hash returned; reconcile, do not resend' };
+  await progress({ stage: 'PAID', txHash: hash, amount: intent.amount });
 
   // The send happened. From here every failure is reported with the known hash.
   try {
@@ -124,25 +142,34 @@ export async function runProspective(input) {
   if (!repay.ok) {
     return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, failures: repay.failures, note: 'the payment hash exists; do not resend, reconcile the record instead' };
   }
+  await progress({ stage: 'REPAY_PROVEN', txHash: hash, at: repayRecord.timestamp });
 
   // 7. Outcome, linked to the intent and to that transaction.
   const outcome = buildOutcome({ intent, tx: { hash, amount: repayRecord.amount, repaid: repayRecord.log, debtAfter: repayRecord.debtAfter }, observedAt: new Date(now ?? Date.now()).toISOString() });
+  let sentOutcome;
   try {
-    await hcs.submit(outcome);
+    sentOutcome = await hcs.submit(outcome);
   } catch (error) {
     return { status: 'OUTCOME_UNANCHORED', code: ABORT.OUTCOME_UNANCHORED, intent, txHash: hash, outcome, note: 'payment stands; re-anchor the outcome, never re-pay', error: String(error).slice(0, 160) };
+  }
+  if (!required(sentOutcome?.sequence)) {
+    return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, outcome, note: 'the outcome was submitted but its receipt named no sequence; reconcile the topic, never re-pay' };
   }
 
   let after;
   try {
-    after = await hcs.readAll();
+    after = await hcs.readSequence(sentOutcome.sequence);
   } catch (error) {
-    return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, outcome, note: 'the outcome was submitted but the topic could not be read back; re-anchor or reconcile, never re-pay', error: String(error).slice(0, 160) };
+    return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, outcome, sequence: String(sentOutcome.sequence), note: 'the outcome was submitted but those bytes are not indexed yet; reconcile by sequence, never re-pay', error: String(error).slice(0, 160) };
   }
   const outcomeCheck = verifyOutcomeRecord({ outcome, intentRecord: { ...found, parsed: found.parsed }, repayAt: repay.at, records: after, topicId: context.topicId, payer: context.payer });
   if (!outcomeCheck.ok) {
     return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, outcome, failures: outcomeCheck.failures };
   }
+  if (String(outcomeCheck.record?.sequence) !== String(sentOutcome.sequence)) {
+    return { status: 'PAID_BUT_UNPROVEN', code: ABORT.PAID_BUT_UNPROVEN, intent, txHash: hash, outcome, sequence: String(sentOutcome.sequence), failures: [{ code: 'SEQUENCE_MISMATCH', got: outcomeCheck.record?.sequence }] };
+  }
+  await progress({ stage: 'OUTCOME_ANCHORED', sequence: String(sentOutcome.sequence), digest: outcome.digest, at: outcomeCheck.record.consensusTimestamp });
 
   // 8. Activation is fetched only once it exists; missing is pending, not a lie.
   let activation = { pending: true };
@@ -183,8 +210,8 @@ export async function runProspective(input) {
 
   return {
     status: activation.pending ? 'PENDING_ACTIVATION' : 'VERIFIED',
-    intent, txHash: hash, repayAt: repayRecord.timestamp,
-    outcome, outcomeAt: outcomeCheck.record.consensusTimestamp,
+    intent, txHash: hash, intentSequence: String(submitted.sequence), repayAt: repayRecord.timestamp,
+    outcome, outcomeAt: outcomeCheck.record.consensusTimestamp, outcomeSequence: String(sentOutcome.sequence),
     activation: activation.pending ? null : activation,
   };
 }

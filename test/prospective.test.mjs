@@ -37,15 +37,22 @@ function topic({ failSubmit = null, mutateIntent = null, wrongPayer = false, int
       if (failSubmit === body.kind) throw new Error('network down');
       const copy = JSON.parse(JSON.stringify(body));
       if (body.kind === 'INTENT' && mutateIntent) mutateIntent(copy);
-      messages.push({
+      const record = {
         topicId: context.topicId,
         sequence: String(messages.length + 1),
         consensusTimestamp: body.kind === 'INTENT' ? intentAt : outcomeAt,
         payerAccountId: wrongPayer ? '0.0.555' : context.payer,
         contents: JSON.stringify(copy),
-      });
+      };
+      messages.push(record);
+      // The receipt names the exact sequence; proof reads only that one.
+      return { sequence: record.sequence, transactionId: `tx-${record.sequence}` };
     },
-    async readAll() { return messages; },
+    async readSequence(sequence) {
+      const found = messages.find((m) => m.sequence === String(sequence));
+      if (!found) throw new Error(`sequence ${sequence} not indexed yet`);
+      return [found];
+    },
   };
 }
 
@@ -63,6 +70,20 @@ test('happy path verifies from records, not from what was submitted', async () =
   assert.equal(r.txHash, '0xbad4d17b');
 });
 
+test('progress carries the exact identifiers and cannot break a completed step', async () => {
+  const seen = [];
+  const r = await runProspective(base({
+    onProgress: (e) => {
+      seen.push(e.stage);
+      if (e.stage === 'REPAY_PROVEN') throw new Error('disk full'); // a reporter failure is not a payment failure
+    },
+  }));
+  assert.equal(r.status, 'PENDING_ACTIVATION');
+  assert.deepEqual(seen, ['INTENT_ANCHORED', 'PAID', 'REPAY_PROVEN', 'OUTCOME_ANCHORED']);
+  assert.equal(r.intentSequence, '1');
+  assert.equal(r.outcomeSequence, '2');
+});
+
 test('HCS intent failure means no payment', async () => {
   const pay = payOnce();
   const r = await runProspective(base({ hcs: topic({ failSubmit: 'INTENT' }), pay }));
@@ -72,9 +93,34 @@ test('HCS intent failure means no payment', async () => {
 
 test('an honest submit that is not found on the topic blocks payment', async () => {
   const pay = payOnce();
-  const hcs = { submit: async () => {}, readAll: async () => [] };
+  const hcs = { submit: async () => ({ sequence: '1' }), readSequence: async () => [] };
   const r = await runProspective(base({ hcs, pay }));
   assert.equal(r.code, ABORT.INTENT_UNPROVEN);
+  assert.equal(pay.calls(), 0);
+});
+
+test('a receipt without a sequence proves nothing and pays nothing', async () => {
+  const pay = payOnce();
+  const hcs = { submit: async () => ({ transactionId: 'tx-1' }), readSequence: async () => [] };
+  const r = await runProspective(base({ hcs, pay }));
+  assert.equal(r.code, ABORT.INTENT_UNPROVEN);
+  assert.match(r.note, /no topic sequence/);
+  assert.equal(pay.calls(), 0);
+});
+
+test('the exact receipt sequence is the only sequence that counts', async () => {
+  const pay = payOnce();
+  const real = topic();
+  const hcs = {
+    async submit(body) {
+      await real.submit(body);
+      return { sequence: '99', transactionId: 'tx-99' }; // a receipt that lies about where it landed
+    },
+    async readSequence() { return real.messages; },
+  };
+  const r = await runProspective(base({ hcs, pay }));
+  assert.equal(r.code, ABORT.INTENT_UNPROVEN);
+  assert.ok(r.failures.some((f) => f.code === 'SEQUENCE_MISMATCH'));
   assert.equal(pay.calls(), 0);
 });
 
@@ -357,7 +403,7 @@ test('an unreadable repayment after the send keeps the hash and does not resend'
 
 test('an unreadable topic after the intent was written blocks payment', async () => {
   const pay = payOnce();
-  const hcs = { submit: async () => {}, readAll: async () => { throw new Error('mirror down'); } };
+  const hcs = { submit: async () => ({ sequence: '1' }), readSequence: async () => { throw new Error('mirror down'); } };
   const r = await runProspective(base({ hcs, pay }));
   assert.equal(r.code, ABORT.INTENT_UNPROVEN);
   assert.equal(pay.calls(), 0);

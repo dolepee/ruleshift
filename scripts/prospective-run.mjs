@@ -22,11 +22,11 @@
 // both HCS messages, the repayment value, the EVM maximum fee and headroom.
 // Nothing here buys or converts HBAR.
 
-import { readFileSync, appendFileSync, openSync, fsyncSync, closeSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, openSync, fsyncSync, closeSync } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
 import { ethers } from 'ethers';
 import { Client, AccountId, PrivateKey } from '@hashgraph/sdk';
-import { assertTestnetClient, setTestnetFeeLimits, submitMessage, readTopicMessages } from '../src/hcs-adapter.mjs';
+import { assertTestnetClient, setTestnetFeeLimits, submitMessage, readTopicMessage } from '../src/hcs-adapter.mjs';
 import { readContractResult, decodeRepayment, decodeProposal, findActivationResult } from '../src/records.mjs';
 import { runProspective, compareGuards, ABORT } from '../src/prospective.mjs';
 import { validateExtraction, checkEffectiveTime } from '../src/schema.mjs';
@@ -289,13 +289,35 @@ const store = {
   },
 };
 
+// The run file is the read-only resume handle: exact identifiers only, never
+// authority. `npm run resume -- --run <this file>` reads the mirror and nothing
+// else; it cannot send.
+const runPath = arg('run-out', 'evidence/prospective-run.json');
+const runFile = new URL(`../${runPath}`, import.meta.url);
+const runState = {
+  v: 1,
+  network: 'hedera-testnet',
+  topicId, payer, contractId, contractEvm, borrower,
+  proposal: seed.context.proposal,
+  startedAt: new Date().toISOString(),
+};
+const persistRun = (patch) => {
+  Object.assign(runState, patch, { updatedAt: new Date().toISOString() });
+  writeFileSync(runFile, `${JSON.stringify(runState, null, 2)}\n`);
+};
+
 const hcs = {
   async submit(message) {
-    await submitMessage({
+    // The receipt names the exact topic sequence. Proof starts from that number.
+    return submitMessage({
       topicId, message: JSON.stringify(message), client, maxTransactionFeeHbar: hcsFeeHbar,
     });
   },
-  async readAll() { return readTopicMessages(topicId); },
+  async readSequence(sequence) {
+    const read = await readTopicMessage(topicId, sequence, { attempts: 10, delayMs: 1500 });
+    if (!read.ok) throw new Error(read.error);
+    return [read.record];
+  },
 };
 
 async function pay(amount) {
@@ -367,6 +389,24 @@ const result = await runProspective({
   decision: seed.decision,
   context: seed.context,
   hcs, guards: { recheck: recheckGuards }, pay, store, fetchRepay, fetchActivation,
+  onProgress: (event) => {
+    // Every identifier a read-only resume needs is on disk as soon as it exists,
+    // so a crash after the send still leaves a reconciliation handle.
+    const patch = {};
+    if (event.stage === 'INTENT_ANCHORED') Object.assign(patch, { intentSequence: event.sequence, intentDigest: event.digest, intentRecordAt: event.at });
+    if (event.stage === 'PAID') Object.assign(patch, { repayHash: event.txHash, amount: event.amount });
+    if (event.stage === 'REPAY_PROVEN') Object.assign(patch, { repayAt: event.at });
+    if (event.stage === 'OUTCOME_ANCHORED') Object.assign(patch, { outcomeSequence: event.sequence, outcomeDigest: event.digest, outcomeAt: event.at });
+    persistRun({ ...patch, stage: event.stage });
+  },
+});
+
+persistRun({
+  status: result.status,
+  intentSequence: result.intentSequence ?? runState.intentSequence,
+  repayHash: result.txHash ?? runState.repayHash,
+  repayAt: result.repayAt ?? runState.repayAt,
+  outcomeSequence: result.outcomeSequence ?? runState.outcomeSequence,
 });
 
 console.log(JSON.stringify({ status: result.status, code: result.code ?? null, result }, (k, v) => (typeof v === 'bigint' ? v.toString() : v), 2));

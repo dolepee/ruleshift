@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "synthetic": true,
+  "source": "checked-in rehearsal fixture; not testnet evidence",
+  "network": "hedera-testnet",
+  "topicId": "0.0.999001",
+  "payer": "0.0.11726386",
+  "contractId": "0.0.11729190",
+  "contractEvm": "0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d",
+  "borrower": "0x834E9a0935c9C097bC2702596FfbCf0c15600f41",
+  "proposal": {
+    "key": "0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc",
+    "value": "6800",
+    "eta": "1796393084",
+    "txHash": "0xabababababababababababababababababababababababababababababababab",
+    "at": "1796392934.828881153"
+  },
+  "intentSequence": "41",
+  "intentDigest": "12f59c456e885efb9b89e139aa6aaaeb6e5b48638d4c3579c14ff1609cfca625",
+  "intentRecordAt": "1796400000.000000001",
+  "repayHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+  "repayAt": "1796400120.500000000",
+  "amount": "3380000",
+  "outcomeSequence": "42",
+  "outcomeDigest": "fc233bb3db968d8cfa3dfbb826fe7a3e2cdff9e633d2166a394e834bd7f5446b",
+  "outcomeAt": "1796400180.250000000",
+  "status": "VERIFIED"
+}

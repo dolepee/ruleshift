@@ -8,9 +8,7 @@
 //   node scripts/offline-smoke.mjs
 
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { ethers } from 'ethers';
 
@@ -94,9 +92,9 @@ const rpc = http.createServer((req, res) => {
 
 const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
-function runCli(args, env) {
+function runCli(script, args, env) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [new URL('./prospective-run.mjs', import.meta.url).pathname, ...args], {
+    const child = spawn(process.execPath, [new URL(script, import.meta.url).pathname, ...args], {
       env: { ...process.env, ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -119,20 +117,12 @@ try {
     RPC_URL: `http://127.0.0.1:${rpc.address().port}`,
   };
 
-  const dir = mkdtempSync(join(tmpdir(), 'ruleshift-smoke-'));
-  const decisionPath = join(dir, 'decision.json');
-  writeFileSync(decisionPath, `${JSON.stringify({
-    decision: { verdict: 'REPAY', reason: 'QUEUED_THREAT_WITHIN_CAP', amount: '3380000', cap: '5000000', expectedDebt: '96620000', targetHfBps: 10200 },
-    context: {
-      network: 'hedera-testnet', topicId, payer, submitter: payer, market: 'HBAR',
-      contractId, contractEvm, borrower,
-      proposal: { key, value: String(queueValue), eta: String(queueEta) },
-      noticeHash: 'aa11', createdAt: '2026-12-05T07:00:00Z', nonce: 'smoke-1',
-    },
-  }, null, 2)}\n`);
+  // The documented dry run starts from a checked-in input, not a file that
+  // happens to exist on one machine.
+  const decisionPath = 'fixtures/decision-sample.json';
 
   // 1. A keyless preflight with the queue transaction bound.
-  const ok = await runCli([
+  const ok = await runCli('./prospective-run.mjs', [
     '--decision', decisionPath, '--no-model', '--offline-smoke', '--proposal-tx', queueHash,
     '--topic', topicId, '--payer', payer,
   ], env);
@@ -147,7 +137,7 @@ try {
   check(body.modelCalls === 'none (decision file)', `unexpected model call note ${body.modelCalls}`);
 
   // 2. Without the queue transaction there is no authority, only a blocked run.
-  const blocked = await runCli([
+  const blocked = await runCli('./prospective-run.mjs', [
     '--decision', decisionPath, '--no-model', '--offline-smoke', '--topic', topicId, '--payer', payer,
   ], env);
   const blockedBody = JSON.parse(blocked.stdout || '{}');
@@ -156,12 +146,23 @@ try {
   check(/queue transaction hash/.test(blockedBody.blockedBy ?? ''), `unclear block reason: ${blockedBody.blockedBy}`);
 
   // 3. A caller-supplied timestamp is refused outright.
-  const rawStamp = await runCli([
+  const rawStamp = await runCli('./prospective-run.mjs', [
     '--decision', decisionPath, '--no-model', '--offline-smoke', '--proposal-at', queueAt,
     '--topic', topicId, '--payer', payer,
   ], env);
   check(rawStamp.code === 2, `expected exit 2 for --proposal-at, got ${rawStamp.code}`);
   check(/not authority/.test(rawStamp.stderr), 'the refusal does not explain that the timestamp is not authority');
+
+  // 4. The read-only resume command on the checked-in rehearsal fixture. It
+  //    resolves the activation after the repayment and cannot send anything.
+  const resume = await runCli('./resume-proof.mjs', [
+    '--run', 'fixtures/runs/rehearsal/run.json', '--records', 'fixtures/runs/rehearsal',
+  ], env);
+  const resumeBody = JSON.parse(resume.stdout || '{}');
+  check(resume.code === 0, `expected exit 0 from the resume demo, got ${resume.code}: ${resume.stderr.slice(0, 200)}`);
+  check(resumeBody.status === 'VERIFIED', `expected VERIFIED from the resume demo, got ${resumeBody.status}`);
+  check(resumeBody.repayAt === '1796400120.500000000', `unexpected repay time ${resumeBody.repayAt}`);
+  check(resumeBody.activationAt === '1796400300.750000000', `unexpected activation time ${resumeBody.activationAt}`);
 
   const summary = {
     status: failures.length ? 'FAILED' : 'PASSED',
@@ -169,6 +170,7 @@ try {
     dryRun: { code: ok.code, status: body.status, budget: body.budget, queue: body.queue, intent: body.intent, guards: body.guards },
     withoutQueue: { code: blocked.code, status: blockedBody.status, blockedBy: blockedBody.blockedBy },
     rawTimestamp: { code: rawStamp.code, refused: rawStamp.stderr.trim() },
+    resume: { code: resume.code, status: resumeBody.status, repayAt: resumeBody.repayAt, activationAt: resumeBody.activationAt, amount: resumeBody.amount },
     failures,
   };
   writeFileSync(new URL('../evidence/offline-smoke.json', import.meta.url), `${JSON.stringify(summary, null, 2)}\n`);
