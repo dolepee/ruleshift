@@ -3,3 +3,6 @@ node_modules/
 *.key
 tmp/
 evidence/prospective-store.jsonl
+
+# watcher state is local, not evidence
+evidence/watch-state.json
