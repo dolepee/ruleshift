@@ -6,16 +6,22 @@ If you borrow against crypto, a change in lending rules can put your loan at ris
 
 ## Check a rule before it affects your loan
 
-1. Open [RuleShift’s live borrower preview](https://ruleshift-analyze-preview.qdworld001.workers.dev/analyze/) and paste a public governance notice. Use the sample if you want to see the input format.
-2. Check what the notice proposes against what is actually queued on the RuleShift Hedera test market. The borrower preview runs Luna when its shared allowance is available. The [main site’s browser checker](https://ruleshift.dolepee.com/analyze/) remains available for supported notices without calling a model.
-3. Read the outcome and its reason. The browser never asks for a wallet, signs, or makes a payment. When the testnet execution agent runs separately, fresh chain state and the market spending cap determine whether it can repay.
-4. [Verify prior repayments](https://ruleshift.dolepee.com/evidence/) independently. The repay versus top up comparison in the preview is a simulation, not a swap or a transaction.
+**Current release:** [Open RuleShift](https://ruleshift-analyze-preview.qdworld001.workers.dev/) · [Matching source branch](https://github.com/dolepee/ruleshift/tree/website/borrower-flow). The older custom domain is not the release URL for this build.
+
+1. Use Check to paste a public notice. The sample buttons select Browser rules and do not use the model. Choose AI extraction for unfamiliar wording; its allowance is shared.
+2. Check the extracted value against the queue for the RuleShift Hedera test market. If the extracted clause states a starting liquidation threshold, it is compared with the block’s active threshold. A match does not authenticate the notice or authorize spending. A stale result can be rechecked without calling AI again.
+3. Model a sample loan and [compare protection options](https://ruleshift-analyze-preview.qdworld001.workers.dev/compare/). These are simulations, not a trade or a transaction.
+4. Open [Receipts](https://ruleshift-analyze-preview.qdworld001.workers.dev/evidence/#combined-title) for the actual testnet repayment and [Replay](https://ruleshift-analyze-preview.qdworld001.workers.dev/replay/) for the earlier walkthrough. The live checker’s market and the combined proof’s isolated market are separate.
 
 **Who signs?** The borrower does not connect a wallet to analyze a notice. In the recorded testnet repayment, RuleShift’s designated agent signed and paid from its funded testnet wallet. This release cannot connect a borrower wallet, add collateral, or route a swap.
 
 ## Proven on Hedera testnet
 
-Two identical loans at a 72% liquidation threshold, one governance cut to 68%, no price move:
+**Latest combined run.** Two matched loans in a separate test market began at **1.043496**. HCS recorded intent about **37 seconds** before a **0.0338 test HBAR** repayment. The 68% threshold activated about **8 minutes 15 seconds** after payment. At the same activation block **43973354**, the protected loan was **1.020000** and the untouched loan **0.985524**. The untouched loan became eligible for liquidation but was not liquidated.
+
+[Intent · 8](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/8) · [Payment](https://hashscan.io/testnet/transaction/0x87b8aac3b33608a39ec3195e0729303bc0311e00ea6bf53611d796e5c1dbcfe3) · [Outcome · 9](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/9) · [Activation](https://hashscan.io/testnet/transaction/0xedee08b092eb7f1da9565cc98456d678aaa4a38c021455181db299c51f9a73cb).
+
+**Earlier recorded replay.** Two identical loans at a 72% liquidation threshold, one cut to 68%, no price move:
 
 | Recorded demonstration | Result |
 | --- | --- |
@@ -49,7 +55,7 @@ The browser flow above and the command line below serve the same purpose: explai
 | `--target local` (real model) | yes | no | model endpoint only |
 | `--target testnet` (read-only, real model) | yes | no | testnet RPC and model endpoint |
 | `--target testnet --send` | yes, unless `--fixture-model` | `AGENT_KEY` | testnet RPC |
-| The public site | no | no | testnet RPC in the browser |
+| The public site | no user key; optional capped AI | no | Hedera reads; optional inference |
 
 ## Reproduce without keys
 
@@ -76,7 +82,7 @@ The model extracts the change from the notice. The rules check the extraction ag
 
 ## Evidence limits
 
-This is a purpose-built Hedera test market, not a production lending protocol. The recorded control uses an exported snapshot, not an independently verified archival read. The linked repayment is real and precedes activation; the historical receipt does not establish when the agent decided. HOLD verifies the distinct origination proposal and absence of a linked payment in the receipt, not the absence of all other transactions. The control was not liquidated. The cap is configured on the test market, not a separate allowance set by each borrower.
+This is a purpose-built Hedera test market, not a production lending protocol. The earlier replay’s recorded control uses an exported snapshot, not an independently verified archival read. The linked repayment is real and precedes activation; the historical receipt does not establish when the agent decided. HOLD verifies the distinct origination proposal and absence of a linked payment in the receipt, not the absence of all other transactions. The control was not liquidated. The cap is configured on the test market, not a separate allowance set by each borrower.
 
 ## License
 

@@ -1,4 +1,5 @@
-import { readMarket, parseNotice, verifyRule, percent } from './market.mjs';
+import { readMarket, parseNotice, percent } from './market.mjs';
+import { checkNoticeQueue, isFreshMarket } from './check-policy.mjs';
 import { paintMarketStatus } from './market-strip.mjs';
 import { projectImpact } from './impact.mjs';
 const $ = id => document.getElementById(id);
@@ -6,11 +7,11 @@ const form=$('notice-form'), input=$('notice'), submit=form.querySelector('[type
 const mode=()=>form.elements.parser.value;
 const compact=matchMedia('(max-width:840px)');
 const collapse=()=>{const yes=Boolean(result&&compact.matches);$('notice-input').hidden=yes;$('notice-summary').hidden=!yes;};
-let market=null, result=null, baselineEdited=false, inFlight=false, timer=0, marketRequest=0;
+let market=null, result=null, baselineEdited=false, inFlight=false, timer=0, marketRequest=0, lastCheck=null;
 const set=(id,text)=>{$(id).textContent=text};
 const safeNum=n=>Number.isFinite(n)&&n>=.01&&n<=1e6;
 const now=()=>Math.floor(Date.now()/1000);
-const fresh=s=>s&&now()-s.timestamp<=300&&s.timestamp-now()<=30;
+const fresh=isFreshMarket;
 const sample=(from,to)=>'For the RuleShift HBAR market, the liquidation threshold for existing loans is changing from '+percent(from)+' to '+percent(to)+'.';
 const currentQueue=()=>fresh(market)&&market.thresholdQueue.queued&&!market.thresholdQueue.used ? market.thresholdQueue : null;
 const examples=['example-match','example-conflict','queue-sample'];
@@ -25,10 +26,14 @@ function showMarket(s){
   enableExamples();paintImpact();
 }
 async function refresh(){
+  if(inFlight)return;
   const serial=++marketRequest;
+  const button=$('market-refresh');button.disabled=true;
   try{const s=await readMarket();if(serial===marketRequest)showMarket(s);}
   catch{if(serial===marketRequest)showMarket(null);}
+  finally{button.disabled=false;}
 }
+$('market-refresh').addEventListener('click',refresh);
 function setFacts(x,s){
   const available=Boolean(x&&s);
   $('baseline-market').hidden=available||Boolean(x);$('values').hidden=!available;$('quote').hidden=!x?.sourcePassage;
@@ -42,18 +47,18 @@ function setFacts(x,s){
 function verdict({title,reason,tone='neutral',extracted=null,state=null,local=false,focus=true}){
   $('result').dataset.tone=tone;set('result-title',title);set('reason',reason);setFacts(extracted,state);
   $('use-local').hidden=!local;
-  set('verdict-pill',title.startsWith('Checking')?'Checking':tone==='match'?'Matched':tone==='conflict'?'Blocked · mismatch':tone==='unavailable'?'Unavailable':title.startsWith('Existing')?'Hold · new loans':title==='Market baseline'?'Idle':'Not applied');
+  set('verdict-pill',title.startsWith('Checking')?'Checking':tone==='stale'?'Stale':tone==='match'?'Queue match':tone==='conflict'?'Blocked · mismatch':tone==='unavailable'?'Unavailable':title.startsWith('Existing')?'Hold · new loans':title==='Market baseline'?'Idle':'Not applied');
   set('announce',title);
   if(focus)$('result-title').focus();
 }
 function reset(){
-  result=null;clearTimeout(timer);
+  result=null;lastCheck=null;clearTimeout(timer);$('recheck').hidden=true;
   $('notice-input').hidden=false;$('notice-summary').hidden=true;
   verdict({title:'Market baseline',reason:'Verify a notice to compare it with the queue.',focus:false});paintImpact();
 }
 function putSample(conflict){
   const q=currentQueue();if(!q)return;
-  const v=Number(q.value);reset();input.value=sample(market.active,conflict?(v>100? v-100:v+100):v);input.focus();
+  const v=Number(q.value);reset();form.elements.parser.value='local';set('privacy','Sample uses free browser rules. Only the market is read remotely.');input.value=sample(market.active,conflict?(v>100? v-100:v+100):v);input.focus();
 }
 $('example-match').addEventListener('click',()=>putSample(false));
 $('example-conflict').addEventListener('click',()=>putSample(true));
@@ -61,7 +66,7 @@ $('queue-sample').addEventListener('click',()=>putSample(false));
 $('edit').addEventListener('click',()=>{reset();input.focus();});
 $('use-local').addEventListener('click',()=>{reset();form.elements.parser.value='local';set('privacy','Browser rules run on your device. Only the market is read remotely.');input.focus();});
 input.addEventListener('input',()=>{if(!inFlight)reset();});
-form.addEventListener('change',e=>{if(e.target.name==='parser'){reset();set('privacy',mode()==='ai'?'Public notices only. AI mode sends the text to the model.':'Browser rules run on your device. Only the market is read remotely.');}});
+form.addEventListener('change',e=>{if(e.target.name==='parser'){reset();set('privacy',mode()==='ai'?'Public notices only. AI mode sends text to the model and uses the shared allowance.':'Browser rules run on your device. Only the market is read remotely.');}});
 $('baseline').addEventListener('input',()=>{baselineEdited=true;paintImpact();});
 for(const id of ['collateral','debt'])$(id).addEventListener('input',paintImpact);
 const healthText=n=>n.toFixed(4);
@@ -78,12 +83,12 @@ function paintImpact(){
   if(!result){set('impact-title','Baseline position health');set('impact-note','A matching notice unlocks the projection.');return;}
   const {kind,state}=result;
   if(kind!=='match'||!fresh(state)){
-    set('impact-pill',kind==='hold'?'No change':'Locked');
-    set('after-note',kind==='hold'?'Existing loans unaffected':'Simulation locked');
-    if(kind==='mismatch')$('impact').dataset.tone='conflict';
-    set('impact-title',kind==='hold'?'Existing loan health is unchanged':'Simulation locked');
-    set('impact-note',kind==='hold'?'A new loan rule does not affect this existing position.':kind==='mismatch'?'The notice conflicts with Hedera. You can load the queued value and verify it separately.':kind==='match'?'The verified block is now stale. Edit and verify the notice again.':'This check did not establish a pending liquidation threshold for this position.');
-    $('queue-sample').hidden=kind!=='mismatch'||!currentQueue();return;
+    set('impact-pill',fresh(state)&&kind==='hold'?'No change':'Locked');
+    set('after-note',fresh(state)&&kind==='hold'?'Existing loans unaffected':'Simulation locked');
+    if(kind==='mismatch'||kind==='starting-mismatch')$('impact').dataset.tone='conflict';
+    set('impact-title',fresh(state)&&kind==='hold'?'Existing loan health is unchanged':'Simulation locked');
+    set('impact-note',!fresh(state)?'This block is stale. Recheck Hedera to update the result without using AI.':kind==='hold'?'A new loan rule does not affect this existing position.':kind==='mismatch'?'The notice conflicts with Hedera. You can load the queued value and verify it separately.':kind==='starting-mismatch'?'The starting threshold differs from the pinned market. Load the queued example or edit the notice.':'This check did not establish a pending liquidation threshold for this position.');
+    $('queue-sample').hidden=!['mismatch','starting-mismatch'].includes(kind)||!currentQueue();return;
   }
   const data=projectImpact(c,d,b,Number(state.queue.value));
   if(!data){set('impact-title','Complete the example position');set('impact-note','Use a valid collateral value, debt value, and baseline threshold.');return;}
@@ -105,19 +110,59 @@ function paintImpact(){
   $('gauge').setAttribute('aria-label','Baseline '+healthText(data.before)+', after rule '+healthText(data.after)+', liquidation line 1.00');
 }
 const states={
- match:['Notice matches Hedera','The queued threshold matches. This is not spending authorization.','match'],
+ match:['Queued value matches Hedera','The proposed value matches this test market. This does not authenticate the notice or authorize spending.','match'],
+ 'starting-mismatch':['Starting threshold differs','The proposed value matches the queue, but the starting threshold does not match the active market.','conflict'],
  mismatch:['Notice conflicts with Hedera','The notice and the queue specify different values. No transaction was sent.','conflict'],
  absent:['No pending change for this rule','Hedera does not show a queued change for this rule.','neutral'],
  active:['This threshold is already active','It is the current market threshold, not a pending change to model.','neutral'],
  used:['This queue entry was already used','This entry is not authorization to repay again.','neutral'],
  timing:['The notice timing does not match','The verified queue does not agree with the effective time in the notice.','conflict'],
- hold:['Existing loans are unaffected','The queued change matches, but it is not a liquidation threshold change for existing loans.','neutral']
+ hold:['Existing loans are unaffected','The queued value matches. This is not a liquidation threshold change for existing loans. The notice itself is not authenticated.','neutral']
 };
+function busy(on){
+  inFlight=on;submit.disabled=on;input.readOnly=on;$('recheck').disabled=on;
+  for(const radio of form.elements.parser)radio.disabled=on;
+  enableExamples();
+}
+function showExpiry(){
+  enableExamples();
+  if(!result||fresh(result.state)||inFlight)return;
+  verdict({title:'Verification is stale',reason:'The pinned block expired. Recheck the same extracted value against a fresh block without calling AI.',tone:'stale',extracted:lastCheck?.extraction,state:result.state,focus:false});
+  set('pin','Stale block #'+result.state.block);
+  $('recheck').hidden=false;
+  paintImpact();
+}
+async function pinExtraction(extraction,parser){
+  ++marketRequest;
+  let state;
+  try{state=await readMarket(extraction.parameter);showMarket(state);}
+  catch{
+    showMarket(null);
+    verdict({title:'Hedera verification unavailable',reason:'No fresh block could be verified. Recheck Hedera without another model call.',tone:'unavailable',extracted:extraction});
+    $('recheck').hidden=false;return;
+  }
+  const {kind,startingBps}=checkNoticeQueue(extraction,state),[title,copy,tone]=states[kind];
+  const reason=kind==='starting-mismatch'?copy+' Notice starts at '+percent(startingBps)+'; Hedera is active at '+percent(state.active)+'.':
+    kind==='match'&&startingBps===null?copy+' Starting threshold not checked.':copy;
+  result={kind,state};
+  set('summary-text',(extraction.parameter==='liquidationThresholdBps'?'Threshold · ':extraction.parameter==='originationLtv'?'New loan limit · ':'Borrow cap · ')+(extraction.parameter==='borrowCap'?extraction.newValue:percent(extraction.newValue))+' · '+(parser==='ai'?'AI extraction':'Browser rules'));
+  collapse();
+  verdict({title,reason,tone,extracted:extraction,state});paintImpact();
+  timer=setTimeout(showExpiry,Math.max(0,(state.timestamp+301)*1000-Date.now()));
+}
+$('recheck').addEventListener('click',async()=>{
+  if(inFlight||!lastCheck)return;
+  const {extraction,parser}=lastCheck;
+  busy(true);clearTimeout(timer);result=null;paintImpact();
+  verdict({title:'Checking Hedera again…',reason:'Refreshing the saved extraction against a new chain block. No model call.',focus:false});
+  $('recheck').hidden=true;
+  try{await pinExtraction(extraction,parser)}finally{busy(false);showExpiry()}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)showExpiry()});
 form.addEventListener('submit',async e=>{
   e.preventDefault();if(inFlight)return;
   const notice=input.value.trim(),parser=mode();if(!notice){input.focus();return;}
-  inFlight=true;submit.disabled=true;input.readOnly=true;for(const r of form.elements.parser)r.disabled=true;
-  enableExamples();result=null;clearTimeout(timer);paintImpact();
+  busy(true);result=null;lastCheck=null;$('recheck').hidden=true;clearTimeout(timer);paintImpact();
   verdict({title:'Checking notice and queue…',reason:'Waiting for the market read before showing a result.',focus:false});
   try{
     let x;
@@ -138,19 +183,8 @@ form.addEventListener('submit',async e=>{
       ||(x.parameter!=='borrowCap'&&(Number(x.newValue)<1||Number(x.newValue)>10000))){
       verdict({title:'No supported rule found',reason:'Use one exact HBAR rule with a clear new value. No market verdict was made.',local:parser==='ai'});return;
     }
-    ++marketRequest;
-    let state;
-    try{state=await readMarket(x.parameter);showMarket(state);}catch{
-      showMarket(null);verdict({title:'Hedera verification unavailable',reason:'A fresh market block could not be verified. No market verdict or projection was made.',tone:'unavailable',extracted:x});return;
-    }
-    const kind=verifyRule(x,state),[title,reason,tone]=states[kind];
-    result={kind,state};
-    set('summary-text',(x.parameter==='liquidationThresholdBps'?'Threshold · ':x.parameter==='originationLtv'?'New loan limit · ':'Borrow cap · ')+(x.parameter==='borrowCap'?x.newValue:percent(x.newValue))+' · '+(parser==='ai'?'AI extraction':'Browser rules'));
-    collapse();
-    verdict({title,reason,tone,extracted:x,state});paintImpact();
-    timer=setTimeout(paintImpact,Math.max(0,(state.timestamp+301-now())*1000));
-  }finally{
-    inFlight=false;submit.disabled=false;input.readOnly=false;for(const r of form.elements.parser)r.disabled=false;enableExamples();
-  }
+    lastCheck={extraction:x,parser};
+    await pinExtraction(x,parser);
+  }finally{busy(false);showExpiry()}
 });
 compact.addEventListener('change',collapse);submit.disabled=false;refresh();

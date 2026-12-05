@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<link rel="canonical" href="https://ruleshift-analyze-preview.qdworld001.workers.dev/replay/">
+
 <meta name="description" content="Explore how RuleShift protected a real Hedera testnet loan from a governance change before the price moved.">
 <title>Replay a rule change | RuleShift</title>
 
-<link rel="stylesheet" href="/lab/assets/workspace.css"><meta name="theme-color" content="#070b09"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"><script type="module" src="/lab/assets/market-strip.mjs"></script></head>
+<link rel="stylesheet" href="/lab/assets/workspace.css"><meta name="theme-color" content="#070b09"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"><script type="module" src="/lab/assets/market-strip.mjs"></script><link rel="canonical" href="https://ruleshift-analyze-preview.qdworld001.workers.dev/replay/"></head>
 <body class="rs-terminal rs-replay">
-<a class="rs-skip" href="#main">Skip to content</a><header class="rs-top"><nav class="rs-shell" aria-label="Product"><a class="rs-brand" href="/"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 20h20" stroke="currentColor" opacity=".4"/><path d="M5 17h7l4-8h7M12 17l4 5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg>RuleShift</a><span class="rs-readonly">Read only</span><a href="/analyze/">Check</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/" aria-current="page">Replay</a></nav></header><div class="rs-market"><div class="rs-shell" id="market-strip"><span id="market-status">Reading Hedera testnet…</span><span>Active LT <b id="market-active">—</b></span><span>Queued <b id="market-queued">—</b></span><span>Block <b id="market-block">—</b></span></div></div>
+<a class="rs-skip" href="#main">Skip to content</a><header class="rs-top"><nav class="rs-shell" aria-label="Product"><a class="rs-brand" href="/"><svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M4 20h20" stroke="currentColor" opacity=".4"/><path d="M5 17h7l4-8h7M12 17l4 5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="17" r="1.8" fill="currentColor"/></svg>RuleShift</a><span class="rs-readonly">Read only</span><a href="/analyze/">Check</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/" aria-current="page">Replay</a></nav></header><div class="rs-market"><div class="rs-shell" id="market-strip"><span id="market-status">Reading Hedera testnet…</span><span>Active LT <b id="market-active">—</b></span><span>Queued <b id="market-queued">—</b></span><span>Block <b id="market-block">—</b></span><button id="market-refresh" type="button" hidden>Refresh market</button></div></div>
 <main class="rs-shell" id="main">
 <section class="rs-pagehead" aria-labelledby="hero"><div><div class="eyebrow">Historical testnet replay</div><h1 id="hero">Replay a rule change</h1></div><p>Two loans started at the same health. Follow the decision that kept one above the liquidation line.</p></section>
 <section class="workspace rs-replay-sheet" id="workspace" aria-label="RuleShift borrower decision workspace">
@@ -40,7 +40,7 @@
 </section>
 <aside class="rs-proof rs-replay-provenance" aria-label="Original run receipts"><span>Historical testnet data. The rehearsal does not change the recorded outcome.</span><a href="/evidence/#original-run">Verify the original receipts ↗</a><a href="/analyze/">Check a live notice ↗</a></aside>
 </main>
-<footer class="rs-shell rs-footer"><span>RuleShift · Lending risk terminal</span><span>Hedera testnet · No wallet connection, signatures, or payments</span></footer>
+<footer class="rs-shell rs-footer"><span>RuleShift · <a href="https://github.com/dolepee/ruleshift/tree/website/borrower-flow">Release source</a></span><span>Hedera testnet · No wallet connection, signatures, or payments</span></footer>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);

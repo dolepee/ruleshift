@@ -301,3 +301,21 @@ button,.rs-top a,.prooflinks a{transition:border-color 150ms cubic-bezier(.23,1,
 .an-input .submit{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
 .an-input .submit small{color:var(--rs-ink-2)}
 .rs-compare-sheet #compare-form>.rs-primary{margin-top:8px}
+
+#market-refresh,#recheck{min-height:32px;border:1px solid var(--rs-border-strong);border-radius:5px;background:var(--rs-elevated);color:var(--rs-ink);padding:4px 9px;font-size:.77rem;font-weight:600}
+#recheck{min-height:44px}
+.rs-verdict-actions{justify-content:start;gap:8px}
+.rs-verdict-actions:has(button:not([hidden])){margin-top:9px}
+[data-tone=stale] .rs-pill{color:var(--rs-gold);background:var(--rs-gold-soft);border-color:var(--rs-gold-border)}
+.rs-proof-feature{align-items:center;gap:8px 22px}
+.rs-proof-feature .rs-kicker{margin-bottom:3px;color:var(--rs-gold)!important}
+.rs-proof-feature strong{color:var(--rs-ink)}
+@media(max-width:365px){
+  .rs-top nav{width:calc(100% - 20px);gap:1px}
+  .rs-top a{padding-inline:4px;font-size:.72rem}
+  .rs-top .rs-brand{font-size:.87rem}
+  .rs-brand svg{width:18px;height:18px}
+  .rs-market .rs-shell{column-gap:7px}
+  .rs-summary{font-size:.64rem;gap:5px}
+  .rs-summary button{white-space:nowrap}
+}
