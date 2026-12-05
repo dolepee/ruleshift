@@ -1,16 +1,65 @@
 {
   "status": "PASSED",
-  "ranAt": "2026-12-05T08:46:33.516Z",
+  "ranAt": "2026-12-05T09:14:55.183Z",
   "dryRun": {
     "code": 0,
     "status": "DRY_RUN",
     "budget": {
       "maxFeeHbar": "1",
+      "operatorLines": [
+        {
+          "name": "topic creation",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        },
+        {
+          "name": "queue/setup (propose)",
+          "hbar": "0.05",
+          "tinybars": "5000000"
+        },
+        {
+          "name": "activation (activate)",
+          "hbar": "0.05",
+          "tinybars": "5000000"
+        }
+      ],
+      "payerLines": [
+        {
+          "name": "HCS messages (2)",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        },
+        {
+          "name": "repayment value",
+          "hbar": "0.0338",
+          "tinybars": "3380000"
+        },
+        {
+          "name": "EVM maximum fee",
+          "hbar": "0.5",
+          "tinybars": "50000000"
+        },
+        {
+          "name": "headroom",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        }
+      ],
       "lines": [
         {
-          "name": "topic/setup",
-          "hbar": "0",
-          "tinybars": "0"
+          "name": "topic creation",
+          "hbar": "0.1",
+          "tinybars": "10000000"
+        },
+        {
+          "name": "queue/setup (propose)",
+          "hbar": "0.05",
+          "tinybars": "5000000"
+        },
+        {
+          "name": "activation (activate)",
+          "hbar": "0.05",
+          "tinybars": "5000000"
         },
         {
           "name": "HCS messages (2)",
@@ -33,8 +82,15 @@
           "tinybars": "10000000"
         }
       ],
-      "totalHbar": "0.7338",
-      "remainingHbar": "0.2662",
+      "operatorBounds": {
+        "topicCreationHbar": "0.1",
+        "queueSetupHbar": "0.05",
+        "activationHbar": "0.05"
+      },
+      "operatorTotalHbar": "0.2",
+      "payerTotalHbar": "0.7338",
+      "totalHbar": "0.9338",
+      "remainingHbar": "0.0662",
       "purchase": "none"
     },
     "queue": {
@@ -84,8 +140,8 @@
         "queued": true,
         "used": false
       },
-      "lastDebtRead": 1796460332,
-      "ageSeconds": 60,
+      "lastDebtRead": 1796462033,
+      "ageSeconds": 61,
       "remainingCap": "5000000"
     }
   },

@@ -6,7 +6,7 @@ A lending market can make a healthy loan eligible for liquidation without the pr
 
 ## Start here
 
-1. `npm install` then `npm test`. Everything runs locally: 171 tests, no keys, no network, no testnet spend, no model call — tests use a fixture-backed adapter.
+1. `npm install` then `npm test`. Everything runs locally: 173 tests, no keys, no network, no testnet spend, no model call — tests use a fixture-backed adapter.
 2. `node scripts/agent.mjs --notice "Governance moves the liquidation threshold from 72% to 68% next Friday." --target local --fixture-model fixtures/extractions/threshold-68.json` — keyless full pass: recorded extraction, rules, queue read, decision, payment on an in-process chain. Drop `--fixture-model` to call a real model instead, which needs a model key.
 3. `node scripts/agent.mjs --notice "Bonzo lowers the origination LTV for new HBAR loans to 60%." --target local --fixture fixtures/governance/origination-60.json --fixture-model fixtures/extractions/origination-60.json --fixture-model fixtures/extractions/origination-60.json` — the no-payment case, keyless.
 4. `npm run smoke:offline` runs the prospective runner against loopback mirror and RPC servers, and `npm run demo:resume` replays a checked-in run read-only to `VERIFIED`; neither reads a key or sends anything. `docs/prospective-hcs.md` has the detail.

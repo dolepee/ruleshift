@@ -18,9 +18,11 @@
 // --proposal-at timestamp is refused; the intent binds the transaction hash and
 // that record's consensus time instead.
 //
-// `--max-fee-hbar` is the aggregate ceiling for the whole run: topic/setup,
-// both HCS messages, the repayment value, the EVM maximum fee and headroom.
-// Nothing here buys or converts HBAR.
+// `--max-fee-hbar` is the aggregate ceiling for the whole run, all-in: the
+// owner-side topic creation, queue/propose and activation bounds, both HCS
+// messages, the repayment value, the EVM maximum fee and headroom. Each
+// owner-side line has a published maximum, so the plan never assumes a free
+// setup. Nothing here buys or converts HBAR.
 
 import { readFileSync, writeFileSync, appendFileSync, openSync, fsyncSync, closeSync } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
@@ -33,7 +35,7 @@ import { validateExtraction, checkEffectiveTime } from '../src/schema.mjs';
 import { modelAdapter, modelConfigured } from '../src/model.mjs';
 import { decide, REPAY } from '../src/decision.mjs';
 import { buildIntent } from '../src/hcs-intent.mjs';
-import { planBudget, hbarToTinybars } from '../src/budget.mjs';
+import { planBudget, hbarToTinybars, OPERATOR_BOUNDS } from '../src/budget.mjs';
 import { assertEvmChain, connectRepay } from '../src/evm-pay.mjs';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i === -1 ? fallback : process.argv[i + 1]; };
@@ -86,7 +88,9 @@ const maxFeeHbar = arg('max-fee-hbar', '1');
 const hcsFeeHbar = arg('hcs-fee-hbar', '0.05');
 const evmMaxFeeHbar = arg('evm-max-fee-hbar', '0.5');
 const headroomHbar = arg('headroom-hbar', '0.1');
-const topicSetupHbar = arg('topic-setup-hbar', '0');
+const topicSetupHbar = arg('topic-setup-hbar', OPERATOR_BOUNDS.topicCreationHbar);
+const queueSetupHbar = arg('queue-setup-hbar', OPERATOR_BOUNDS.queueSetupHbar);
+const activationHbar = arg('activation-hbar', OPERATOR_BOUNDS.activationHbar);
 
 const artifact = JSON.parse(readFileSync(new URL('../contracts/RuleShiftMarket.json', import.meta.url), 'utf8'));
 const iface = new ethers.Interface(artifact.abi);
@@ -216,7 +220,7 @@ const budget = (() => {
   try {
     return planBudget({
       maxFeeHbar, repayTinybars: seed.decision.amount, hcsMessages: 2,
-      hcsFeeHbar, evmMaxFeeHbar, topicSetupHbar, headroomHbar,
+      hcsFeeHbar, evmMaxFeeHbar, topicSetupHbar, queueSetupHbar, activationHbar, headroomHbar,
     });
   } catch (error) {
     die(`budget refused: ${error.message}`, 2, error.breakdown ? { budget: error.breakdown } : {});
@@ -363,13 +367,16 @@ if (!key) die('--send needs AGENT_KEY in the environment');
 const account = AccountId.fromString(process.env.AGENT_ACCOUNT_ID ?? payer);
 if (account.toString() !== payer) die(`operator ${account.toString()} is not the declared payer ${payer}`);
 
-// The account must already cover the whole plan. Nothing buys HBAR.
+// The payer must already cover its own side of the all-in plan: both messages,
+// the repayment, the EVM maximum fee and headroom. The owner-side setup lines
+// are counted in the aggregate ceiling but are not the payer's to hold.
+// Nothing buys HBAR.
 const balance = await readPayerBalance(payer);
 if (balance === null) {
   die(`the balance of payer ${payer} could not be read; refusing to send without proving the plan is funded`, 2, { budget });
 }
-if (balance < hbarToTinybars(budget.totalHbar, 'total budget')) {
-  die(`payer ${payer} holds ${balance} tinybar, less than the planned ${budget.totalHbar} HBAR; nothing will be sent`, 2, { budget });
+if (balance < hbarToTinybars(budget.payerTotalHbar, 'payer budget')) {
+  die(`payer ${payer} holds ${balance} tinybar, less than the planned payer side of ${budget.payerTotalHbar} HBAR (all-in operator plan ${budget.totalHbar} HBAR); nothing will be sent`, 2, { budget });
 }
 
 let client = null;

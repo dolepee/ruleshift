@@ -1,25 +1,46 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planBudget, hbarToTinybars, HBAR_TINYBARS } from '../src/budget.mjs';
+import { planBudget, hbarToTinybars, HBAR_TINYBARS, OPERATOR_BOUNDS } from '../src/budget.mjs';
 
 const base = {
   maxFeeHbar: '1', repayTinybars: '3380000', hcsMessages: 2,
-  hcsFeeHbar: '0.05', evmMaxFeeHbar: '0.5', headroomHbar: '0.1', topicSetupHbar: '0',
+  hcsFeeHbar: '0.05', evmMaxFeeHbar: '0.5', headroomHbar: '0.1',
 };
 
-test('the aggregate includes every planned line', () => {
+test('the aggregate includes every planned line, including owner-side setup', () => {
   const b = planBudget(base);
   const total = b.lines.reduce((sum, line) => sum + BigInt(line.tinybars), 0n);
-  assert.equal(total, 73380000n);
-  assert.equal(b.totalHbar, '0.7338');
+  assert.equal(total, 93380000n);
+  assert.equal(b.totalHbar, '0.9338');
+  assert.equal(b.operatorTotalHbar, '0.2');
+  assert.equal(b.payerTotalHbar, '0.7338');
   assert.equal(b.purchase, 'none');
-  assert.deepEqual(b.lines.map((l) => l.name), ['topic/setup', 'HCS messages (2)', 'repayment value', 'EVM maximum fee', 'headroom']);
+  assert.deepEqual(b.lines.map((l) => l.name), [
+    'topic creation', 'queue/setup (propose)', 'activation (activate)',
+    'HCS messages (2)', 'repayment value', 'EVM maximum fee', 'headroom',
+  ]);
 });
 
-test('the repayment value is part of the ceiling, not outside it', () => {
-  // 0.0338 + 0.10 + 0.50 + 0.10 = 0.7338
-  assert.equal(planBudget({ ...base, maxFeeHbar: '0.75' }).totalHbar, '0.7338');
-  assert.throws(() => planBudget({ ...base, maxFeeHbar: '0.7' }), /aggregate budget/);
+test('setup is never a silent zero: the default plan carries the published bounds', () => {
+  const b = planBudget(base);
+  assert.deepEqual(b.operatorBounds, OPERATOR_BOUNDS);
+  for (const line of b.operatorLines) assert.notEqual(line.hbar, '0', `${line.name} defaulted to a free line`);
+});
+
+test('a reuse may plan a smaller owner-side figure, but never above the bound', () => {
+  const reuse = planBudget({ ...base, topicSetupHbar: '0', queueSetupHbar: '0.01', activationHbar: '0.02' });
+  assert.equal(reuse.totalHbar, '0.7638');
+  assert.throws(() => planBudget({ ...base, topicSetupHbar: '0.11' }), (error) => {
+    assert.equal(error.code, 'OPERATOR_COST_UNBOUNDED');
+    return true;
+  });
+  assert.throws(() => planBudget({ ...base, queueSetupHbar: '0.06' }), /published bound/);
+  assert.throws(() => planBudget({ ...base, activationHbar: '0.06' }), /published bound/);
+});
+
+test('the repayment value is part of the all-in ceiling, not outside it', () => {
+  assert.equal(planBudget({ ...base, maxFeeHbar: '0.95' }).totalHbar, '0.9338');
+  assert.throws(() => planBudget({ ...base, maxFeeHbar: '0.9' }), /aggregate budget/);
 });
 
 test('a ceiling that only covers fees, not the payment, is refused', () => {
@@ -33,6 +54,7 @@ test('a ceiling that only covers fees, not the payment, is refused', () => {
 test('a negative or non-finite line is refused rather than defaulted', () => {
   assert.throws(() => planBudget({ ...base, headroomHbar: '-1' }), /non-negative/);
   assert.throws(() => planBudget({ ...base, evmMaxFeeHbar: 'lots' }), /non-negative/);
+  assert.throws(() => planBudget({ ...base, topicSetupHbar: '-0.1' }), /non-negative/);
   assert.throws(() => planBudget({ ...base, repayTinybars: '0' }), /positive/);
   assert.throws(() => planBudget({ ...base, maxFeeHbar: '0' }), /greater than zero/);
 });

@@ -133,7 +133,8 @@ try {
   check(body.queue?.at === queueAt, 'the queue consensus time was not carried into the output');
   check(body.intent?.proposal?.txHash === queueHash, 'the intent does not bind the queue transaction');
   check(body.intent?.proposal?.at === queueAt, 'the intent does not bind the queue time');
-  check(body.budget?.totalHbar === '0.7338', `unexpected budget total ${body.budget?.totalHbar}`);
+  check(body.budget?.totalHbar === '0.9338', `unexpected all-in budget total ${body.budget?.totalHbar}`);
+  check(body.budget?.payerTotalHbar === '0.7338', `unexpected payer-side budget ${body.budget?.payerTotalHbar}`);
   check(body.modelCalls === 'none (decision file)', `unexpected model call note ${body.modelCalls}`);
 
   // 2. Without the queue transaction there is no authority, only a blocked run.

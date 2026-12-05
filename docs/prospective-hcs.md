@@ -47,32 +47,45 @@ Status: offline implementation, deterministic tests, no testnet writes yet.
   emitter differs from the anchored rule: order violation or unproven, never
   `VERIFIED`. Tested.
 
-## Aggregate budget
+## All-in operator plan
 
-`--max-fee-hbar` is one ceiling for the whole run, not a per-operation setting.
-Before anything is written, `src/budget.mjs` plans and sums, in whole tinybars:
+`--max-fee-hbar` is one ceiling for the whole run, not a per-operation setting,
+and the plan is all-in: it counts the owner-side steps that make the run
+possible as well as what the payer's key spends. Before anything is written,
+`src/budget.mjs` plans and sums, in whole tinybars:
 
-- topic/setup (explicit `--topic-setup-hbar`, default 0: this runner does not create topics),
+Owner-side setup, each with a published upper bound:
+
+- topic creation: `--topic-setup-hbar`, default and maximum 0.1 HBAR (0 is
+  allowed only when an existing topic is reused);
+- queue/setup: `--queue-setup-hbar`, the owner's `propose` transaction, default
+  and maximum 0.05 HBAR;
+- activation: `--activation-hbar`, the owner's later `activate` transaction,
+  default and maximum 0.05 HBAR.
+
+Payer-side spend:
+
 - both HCS messages, at an explicit `--hcs-fee-hbar` each,
 - the repayment value itself,
 - an explicit EVM maximum fee (`--evm-max-fee-hbar`, also applied as the
   transaction's `maxFeePerGas` over the gas limit),
 - explicit headroom (`--headroom-hbar`).
 
-If the sum exceeds the ceiling the run is refused with the breakdown. On the send
-path the payer's mirror balance must also cover the planned total; nothing here
-buys or converts HBAR. At the current figures the plan is 0.7338 HBAR against a
-1 HBAR ceiling.
+The plan is refused, with the breakdown, if any owner-side figure exceeds its
+bound (`OPERATOR_COST_UNBOUNDED`) or if the all-in total exceeds the ceiling.
+On the send path the payer's mirror balance must cover the payer side
+(`payerTotalHbar`: messages, repayment, EVM fee and headroom); the owner-side
+lines are counted in the ceiling but are not held by the payer. Nothing here
+buys or converts HBAR.
 
-## Cost estimate for one live run
+At the published defaults the plan is 0.9338 HBAR: 0.2 HBAR of owner-side setup
+(0.1 + 0.05 + 0.05) and 0.7338 HBAR of payer-side spend (0.1 messages + 0.0338
+repayment + 0.5 EVM maximum + 0.1 headroom). Against a 1 HBAR ceiling that
+leaves 0.0662 HBAR of headroom; the recommended authorisation is 1 HBAR.
 
-- HCS topic creation: roughly 0.05–0.1 HBAR depending on the current fee schedule.
-- Two consensus messages: 0.1 HBAR at the explicit 0.05 HBAR per-message ceiling.
-- One repayment on the existing market: 0.0338 HBAR plus at most 0.5 HBAR of gas
-  at the explicit EVM ceiling.
-- 0.1 HBAR of named headroom.
-
-Expected total under 0.75 HBAR. Recommended ceiling for the authorisation: 1 HBAR.
+A reuse is planned explicitly rather than hidden: reusing an existing topic
+sets `--topic-setup-hbar 0`, and a proposal already queued sets
+`--queue-setup-hbar 0`, each recorded in the printed breakdown.
 
 ## Execution and proof are separate
 
