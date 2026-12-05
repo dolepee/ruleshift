@@ -31,12 +31,15 @@ That command reads only; it has no key and cannot send.
 
 ## Refusal legs, live on 2026-12-05
 
-Two real runs against the same topic and market, both refused before any write:
+Two real runs against the same topic and market. In both the agent itself wrote
+nothing: no HCS message and no repayment. The queued proposal behind the HOLD case
+was placed by the separate setup step, which is where every queue write in these
+runs comes from — it is not an agent action.
 
 | Case | Queue | Result | Topic messages | Payments |
 | --- | --- | --- | --- | --- |
-| HOLD — proposal raises the threshold 6690 → 6900 | `0x328367ce…20354a` | `REFUSED: nothing to send: verdict HOLD` | 7 before, 7 after | none |
-| REFUSE — notice says only "LTV" | same | `REFUSED: extraction refused: AMBIGUOUS_LTV` | 7 before, 7 after | none |
+| HOLD — setup queues a raise 6690 → 6900 | `0x328367ce…20354a` | `REFUSED: nothing to send: verdict HOLD` | 7 before, 7 after | none |
+| REFUSE — notice says only "LTV" | same setup queue | `REFUSED: extraction refused: AMBIGUOUS_LTV` | 7 before, 7 after | none |
 
 The topic sequence count is the evidence: a refusal writes neither an intent nor an
 outcome, and no repayment transaction exists for either attempt. This is the
