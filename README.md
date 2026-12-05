@@ -6,8 +6,8 @@ If you borrow against crypto, a change in lending rules can put your loan at ris
 
 ## Check a rule before it affects your loan
 
-1. Open [RuleShift](https://ruleshift.dolepee.com/analyze/) and paste a public governance notice. Use the sample if you want to see the input format.
-2. Check what the notice proposes against what is actually queued on the RuleShift Hedera test market. The current public site uses browser rules for supported notices. The hosted Luna adapter is verified privately, but public model calls are not enabled.
+1. Open [RuleShift’s live borrower preview](https://ruleshift-analyze-preview.qdworld001.workers.dev/analyze/) and paste a public governance notice. Use the sample if you want to see the input format.
+2. Check what the notice proposes against what is actually queued on the RuleShift Hedera test market. The borrower preview runs Luna when its shared allowance is available. The [main site’s browser checker](https://ruleshift.dolepee.com/analyze/) remains available for supported notices without calling a model.
 3. Read the outcome and its reason. The browser never asks for a wallet, signs, or makes a payment. When the testnet execution agent runs separately, fresh chain state and the market spending cap determine whether it can repay.
 4. [Verify prior repayments](https://ruleshift.dolepee.com/evidence/) independently. The repay versus top up comparison in the preview is a simulation, not a swap or a transaction.
 

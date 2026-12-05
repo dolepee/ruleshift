@@ -6,9 +6,9 @@
 
 ## What a borrower does
 
-Paste a public governance notice. RuleShift checks whether the proposed change is actually queued on its Hedera test market and explains the decision. The browser is read only. A separate testnet execution agent compares an affected loan with the new threshold and can send a repayment only within the market spending cap. An origination-only change leads to HOLD; an amount over cap calls for human review; mismatched or unqueued changes are refused.
+Open the [live borrower preview](https://ruleshift-analyze-preview.qdworld001.workers.dev/analyze/) and paste a public governance notice. RuleShift checks whether the proposed change is actually queued on its Hedera test market and explains the decision. The browser is read only. A separate testnet execution agent compares an affected loan with the new threshold and can send a repayment only within the market spending cap. An origination-only change leads to HOLD; an amount over cap calls for human review; mismatched or unqueued changes are refused.
 
-**Model and chain evidence:** In a private hosted check, Luna quoted the notice and extracted a proposed 68% liquidation threshold. At Hedera testnet block 43,969,749 the queued value was 69%, so RuleShift returned REFUSE without sending a transaction. This confirms the hosted model and chain check worked together on this case; the public browser checker currently uses deterministic rules. The comparison preview shows hypothetical repayment or collateral top up, not execution.
+**Model and chain evidence:** In a private hosted check, Luna quoted the notice and extracted a proposed 68% liquidation threshold. At Hedera testnet block 43,969,749 the queued value was 69%, so RuleShift returned REFUSE without sending a transaction. This confirms the hosted model and chain check worked together on this case; the live borrower preview now offers model analysis within a shared allowance, while the main site’s browser checker uses deterministic rules. The comparison preview shows hypothetical repayment or collateral top up, not execution.
 
 ## What happened to the loan
 
