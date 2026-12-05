@@ -3,239 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f4f4ed">
-<link rel="canonical" href="https://ruleshift.dolepee.com/">
-<meta name="description" content="Explore how RuleShift protected a real Hedera testnet loan from a governance change before the price moved.">
-<title>RuleShift | Governance risk workspace</title>
-<style>
-:root{color-scheme:light;--paper:#f4f4ed;--panel:#fffefa;--ink:#202a23;--muted:#56645a;--line:#d9ddd2;--green:#135b3c;--light:#d9f2c8;--deep:#182b21;--red:#a63428;--redlight:#fae4dd;--olive:#badd9e;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--sans:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--serif:Georgia,"Times New Roman",serif}
-*{box-sizing:border-box}h1,h2,h3{text-wrap:balance}p{text-wrap:pretty}.metric,.contrast{font-variant-numeric:tabular-nums}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans)}button,input{font:inherit}a{color:inherit;text-underline-offset:4px}button{cursor:pointer}button:disabled{cursor:default;opacity:.55}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #166748;outline-offset:4px} [hidden]{display:none!important}.wrap{width:min(1250px,calc(100% - 72px));margin:auto}.top{border-bottom:1px solid var(--line)}.top .wrap{min-height:67px;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:inline-flex;align-items:center;gap:10px;font-size:21px;font-weight:800;letter-spacing:-.06em;text-decoration:none}.brand svg{width:30px;height:30px;background:var(--deep);border-radius:7px;color:#e0f7ca;padding:5px}.nav{display:flex;align-items:center;gap:24px;font-size:13px;font-weight:680}.nav a{text-decoration:none}.nav a:hover{text-decoration:underline}.chip,.tag{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:100px;padding:4px 10px;white-space:nowrap;font:670 11px/1.5 var(--mono);letter-spacing:.015em}.chip:before{content:"";width:7px;height:7px;border-radius:50%;background:#468352;flex:none}.chip.bad:before{background:#a16c1b}.hero{display:grid;grid-template-columns:1fr 360px;align-items:end;gap:34px;padding:30px 0 24px}.eyebrow{display:flex;align-items:center;gap:9px;font:700 11px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#365641}.eyebrow:before{content:"";width:17px;height:1px;background:currentColor}.hero h1{font:400 clamp(43px,5.5vw,77px)/.98 var(--serif);letter-spacing:-.063em;margin:12px 0 0}.hero h1 em{font-weight:400;color:var(--green)}.hero p{font-size:16px;line-height:1.6;margin:0 0 4px;color:var(--muted);max-width:360px}.hero p strong{color:var(--ink)}.workspace{display:grid;grid-template-columns:minmax(0,1.61fr) minmax(305px,1fr);background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 32px #192e1f09}.left{min-width:0}.scenarios{display:grid;grid-template-columns:1fr 1fr;padding:11px;gap:8px;border-bottom:1px solid var(--line);background:#f9faf4}.case{display:flex;align-items:center;gap:10px;padding:11px 12px;text-align:left;border:1px solid transparent;background:none;border-radius:9px;color:var(--muted);min-width:0}.case:hover{background:#eef1e7}.case[aria-pressed=true]{background:var(--panel);border-color:#bdcbb9;color:var(--ink);box-shadow:0 2px 8px #192e1f0b}.case b,.case small{display:block}.case b{font-size:13px;line-height:1.25}.case small{font-size:11px;margin-top:3px}.case .num{font:700 11px var(--mono);color:#416b50;border-radius:5px;background:#e7eedf;padding:6px}.chartpad{padding:18px 24px 15px}.charthead{display:flex;justify-content:space-between;align-items:start;gap:14px}.charthead h2{font:400 31px/1.1 var(--serif);letter-spacing:-.035em;margin:5px 0 3px}.charthead p{margin:0;color:var(--muted);font-size:12px}.contrast{font:700 15px var(--mono);border:1px solid #dce5d6;background:#edf5e5;border-radius:7px;padding:8px 9px;color:#285739;white-space:nowrap}.graphbox{margin:13px 0 2px;background:#fafbf5;border:1px solid #e9ebdf;border-radius:10px;padding:2px 4px 0}.graphbox svg{display:block;width:100%;height:auto;min-height:139px;max-height:191px;overflow:visible}.axis{font:13px var(--mono);fill:#57685a}.axisRisk{fill:var(--red);font-weight:700}.legend{display:flex;flex-wrap:wrap;gap:12px;margin:8px 1px 0;font-size:11px;color:var(--muted)}.legend span{display:flex;align-items:center;gap:6px}.dot{width:7px;height:7px;border-radius:50%;background:#247750;display:inline-block;flex:none}.dot.red{background:#a93a31}.dot.gray{background:#68796e}.metrics{display:grid;grid-template-columns:1fr 1fr;background:#fbfcf7;border:1px solid var(--line);border-radius:10px;margin-top:13px}.metric{min-width:0;padding:10px 13px}.metric+.metric{border-left:1px solid var(--line)}.metric .cap{font-size:12px;color:var(--muted)}.metric strong{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font:760 clamp(22px,2.65vw,36px)/1.15 var(--mono);letter-spacing:-.055em;margin:3px 0}.metric small{font:600 11px var(--sans);color:var(--muted);letter-spacing:0}.metric.alert strong,.metric.alert small{color:var(--red)}.metric em{display:block;font-style:normal;color:#425649;font-size:11px}
-.right{background:var(--deep);padding:22px 23px;color:#f3f7ee;display:flex;flex-direction:column;min-width:0}.right .eyebrow{color:#a9d297}.right .eyebrow:before{display:none}.right h2{font:400 32px/1.05 var(--serif);letter-spacing:-.035em;margin:7px 0}.right p{color:#c6d6c8;font-size:13px;margin:0;line-height:1.55}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:17px 0 12px}.step{padding:7px 2px 6px;border:0;border-top:2px solid #617264;background:transparent;color:#c4d3c7;text-align:left;border-radius:0;font-size:10px;line-height:1.25}.step b{display:block;font:700 10px var(--mono);margin-bottom:4px}.step[aria-current=step]{border-color:#ceefad;color:#ebffd6;font-weight:750}.step.passed{border-color:#91b586}.right :focus-visible{outline-color:#d7f7b8}.decision{margin:0 0 12px;border:1px solid #526757;background:#22382b;border-radius:10px;padding:12px 13px}.decision .tag{border:none;border-radius:5px;background:#d6efc5;color:#254a31;font-size:10px;padding:3px 7px;letter-spacing:.06em}.decision .tag.warn{background:#f4dbac;color:#5d3d0b}.decision h3{font-size:17px;line-height:1.25;letter-spacing:-.02em;margin:7px 0 4px}.decision p{font-size:12px}.capbox{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 11px;padding:0 1px}.capbox label{font-size:12px;font-weight:670}.capbox small{display:block;font-size:10px;color:#b4c7b6}.amount{display:flex;align-items:center;gap:6px;border:1px solid #72917b;border-radius:7px;padding:5px 7px;background:#192d22;white-space:nowrap;color:#d8ead9;font:11px var(--mono)}.amount input{width:76px;color:#fff;background:transparent;border:0;padding:2px 1px;font:700 14px var(--mono)}.presets{display:flex;gap:7px;justify-content:flex-end;margin:-5px 0 9px}.preset{background:none;color:#cbdccc;border:1px solid #526757;border-radius:6px;padding:3px 7px;font:650 10px var(--mono)}.preset:hover{background:#314737}.actions{display:flex;align-items:center;gap:9px;margin-top:4px}.primary,.secondary{border-radius:7px;font-size:12px;font-weight:760;min-height:40px;padding:8px 12px}.primary{background:#d7efbc;border:1px solid #d7efbc;color:#1f3a23;flex:1}.primary:hover{background:#efffdb}.secondary{background:transparent;border:1px solid #728675;color:#eff6ec}.secondary:hover{background:#314737}.stage-note{font-size:10px!important;margin:8px 0 0!important}
-.proof{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;padding:17px 0 25px}.proof-left{min-width:0}.proof h2{font-size:13px;margin:0 0 4px}.proof p{font-size:11px;color:var(--muted);margin:0}.prooflinks{display:flex;gap:12px;flex-wrap:wrap}.prooflinks a{font-size:12px;font-weight:700;text-decoration:none;border-bottom:1px solid #608068}.prooflinks a:hover{color:var(--green)}.details{padding:0 0 20px}.details details{border-block:1px solid var(--line);padding:11px 0}.details summary{font-size:13px;font-weight:700;cursor:pointer}.detailgrid{display:grid;grid-template-columns:1fr 1fr;gap:26px;color:var(--muted);font-size:13px}.detailgrid p{margin:9px 0 3px}.foot{border-top:1px solid var(--line);padding:15px 0 26px;color:var(--muted);font-size:11px}.foot .wrap{display:flex;justify-content:space-between;gap:12px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-@media(max-width:960px){.wrap{width:calc(100% - 42px)}.hero{grid-template-columns:1fr 290px}.workspace{grid-template-columns:minmax(0,1.27fr) minmax(292px,1fr)}.chartpad{padding:18px}.right{padding:20px 17px}}
-@media(max-width:720px){.wrap{width:calc(100% - 28px)}.top .wrap{min-height:54px}.brand{font-size:19px}.brand svg{width:25px;height:25px}.nav{gap:9px}.nav>a{display:none}.hero{padding:24px 0 19px;display:block}.hero h1{font-size:clamp(43px,9.3vw,67px)}.hero p{font-size:14px;margin:10px 0 0;max-width:100%}.workspace{grid-template-columns:1fr;border-radius:13px}.left{display:contents}.scenarios{grid-row:1}.right{grid-row:2;border-bottom:1px solid #1b3023;padding:17px 15px}.chartpad{grid-row:3;padding:14px 12px}.charthead h2{font-size:24px}.case{padding:8px 5px;gap:6px}.case .num{padding:4px}.case b{font-size:12px}.case small{font-size:10px}.graphbox svg{min-height:108px}.right h2{font-size:27px}.steps{margin:12px 0 9px}.decision{padding:8px 10px;margin-bottom:9px}.decision h3{font-size:16px}.right p{font-size:12px}.proof{grid-template-columns:1fr;gap:11px;padding:12px 0 15px}.detailgrid{grid-template-columns:1fr;gap:0}.prooflinks{gap:10px}.foot .wrap{flex-wrap:wrap}}
-.nav a.active{text-decoration:underline}.nav .analyze-link{display:inline-flex;background:#e1efd9;color:#18452d;padding:6px 10px;border:1px solid #cddfc6;border-radius:7px;font-weight:740}.nav .analyze-link:hover{background:#d6eacb}@media(max-width:720px){.nav .analyze-link{display:inline-flex;white-space:nowrap}.nav .chip:not(.live-chip){display:none}.nav .back-link{display:inline-flex}}.receipts{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 22px;border:1px solid var(--line);border-radius:13px;padding:18px 20px;margin-bottom:22px;background:#f3f6ec}.receipt-intro h2{font-family:Georgia,serif;font-size:clamp(23px,4vw,32px);margin:4px 0}.receipt-intro p,.receipt-note{margin:5px 0;color:var(--muted);font-size:13px}.receipts button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;color:white;background:#205139;cursor:pointer}.receipts button:disabled{opacity:.62;cursor:wait}#receiptStatus,.receipt-note{grid-column:1/-1}#receiptStatus:empty{display:none}#receiptStatus{border-top:1px solid var(--line);padding-top:9px;font-size:14px;white-space:pre-line}@media(max-width:540px){.receipts{grid-template-columns:1fr;padding:14px}.receipts button{justify-self:start}}</style>
+<meta name="theme-color" content="#f4f5ef">
+<meta name="description" content="Check a public lending rule against the queue on RuleShift’s Hedera test market.">
+<title>Check a lending rule | RuleShift</title>
+<link rel="stylesheet" href="/lab/assets/decision.css">
+<script type="module" src="/lab/assets/decision.mjs"></script>
 </head>
 <body>
-<header class="top"><div class="wrap">
-<a class="brand" href="/" aria-label="RuleShift home"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l8 7V6l8 7v5M4 18h16"/></svg>RuleShift</a>
-<nav class="nav" aria-label="Product navigation"><a href="#workspace">Previous run</a><a class="analyze-link" href="/analyze/">Analyze a notice ↗</a><a href="/compare/">Compare options</a><a href="/evidence/">Verify receipts</a><span class="chip" id="net">Hedera testnet</span></nav>
-</div></header>
-<main class="wrap">
-<section class="hero" aria-labelledby="hero"><div><div class="eyebrow">Borrower protection workspace</div><h1 id="hero">Same price.<br><em>Different rules.</em></h1></div><p>A lending rule can put your loan at risk even when the price stays flat. <strong>Check a governance notice before it affects your loan.</strong> Then compare protection options or verify a previous repayment. <a href="/analyze/">Have a notice to check?</a></p></section>
-<section class="workspace" id="workspace" aria-label="RuleShift borrower decision workspace">
-<div class="left">
-<div class="scenarios" aria-label="Choose a scenario">
-<button type="button" class="case" id="case-risk" aria-pressed="true"><span class="num">01</span><span><b>Liquidation threshold</b><small>Existing loans are exposed</small></span></button>
-<button type="button" class="case" id="case-hold" aria-pressed="false"><span class="num">02</span><span><b>New loan limit</b><small>Existing loans are unaffected</small></span></button>
+<a class="skip" href="#main">Skip to content</a>
+<header><nav class="shell" aria-label="Product">
+<a class="brand" href="/" aria-label="RuleShift home"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18M4 13h6l3-7h7M13 6l-1 4m1-4 3 2"/></svg>RuleShift</a>
+<a href="/analyze/" aria-current="page">Check notice</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/">Replay</a>
+</nav></header>
+<main id="main" class="shell">
+<div class="pagehead"><p class="kicker"><span></span> HEDERA TEST MARKET</p><h1>Check a lending rule</h1><p>See whether a public notice matches the queue and can affect existing loans.</p></div>
+<section class="work" aria-label="Notice check">
+<form id="notice-form">
+<div class="formhead"><label for="notice">Governance notice</label><button type="button" class="textbtn" id="example">Use example</button></div>
+<textarea id="notice" name="notice" maxlength="1600" rows="3" required aria-describedby="input-note" placeholder="Paste the notice here…"></textarea>
+<div class="formfoot"><button type="submit" class="primary" disabled>Check notice <span aria-hidden="true">↗</span></button><a href="/check/" id="fallback">Check without AI</a></div>
+<p id="input-note">Public notices only. Text is sent to an AI model. This check never signs or moves funds.</p>
+</form>
+<section class="verdict" id="result" aria-labelledby="result-title" data-tone="neutral" hidden>
+<p class="kicker" id="result-label"></p>
+<h2 id="result-title" tabindex="-1"></h2>
+<p id="result-reason"></p>
+<div class="facts" id="facts" hidden>
+<div><h3>From your notice</h3><p id="proposal" class="figure"></p><blockquote id="quote"></blockquote></div>
+<div><h3>On Hedera</h3><p id="chain" class="figure"></p><p id="block" class="meta"></p></div>
 </div>
-<div class="chartpad">
-<div class="charthead"><div><div class="eyebrow" id="chartKicker">Matched positions</div><h2 id="chartHeading">Two identical loans</h2><p id="chartSub">Both open at 1.043496 health. Collateral price stays fixed.</p></div><span class="contrast" id="ruleDelta">72% → 68%</span></div>
-<div class="graphbox"><svg id="chart" viewBox="0 0 610 188" role="img" aria-labelledby="graphTitle"></svg></div>
-<div class="legend" id="legend"><span><i class="dot"></i>Protected loan</span><span><i class="dot gray"></i>Untouched control</span><span><i class="dot red"></i>Below 1.00: eligible for liquidation</span></div>
-<div class="metrics" id="metrics"></div>
-</div>
-</div>
-<aside class="right" aria-labelledby="reviewHeading">
-<div class="eyebrow" id="mode">Recorded decision replay</div>
-<h2 id="reviewHeading">Review this change</h2>
-<p id="notice">The test market queued a liquidation threshold cut from 72% to 68%.</p>
-<div class="steps" aria-label="Replay stages" id="steps"></div>
-<div class="decision" aria-live="polite"><span id="decisionTag" class="tag">AT RISK</span><h3 id="decisionTitle">Your loan is safe. For now.</h3><p id="decisionBody"></p></div>
-<div class="capbox" id="capBox"><label for="cap">Rehearsal spending cap<small>Changing it does not affect Hedera.</small></label><div class="amount"><input id="cap" type="number" value="0.0500" min="0" max="1" step="0.00000001" inputmode="decimal" aria-describedby="capHint"><span>HBAR</span></div></div>
-<div id="presets" class="presets" aria-label="Example spending caps"><button class="preset" type="button" data-cap="0.0200">Try 0.02</button><button class="preset" type="button" data-cap="0.0500">Reset cap</button></div><span class="sr" id="capHint">Enter a test cap from zero to one HBAR. No funds are moved.</span>
-<div class="actions"><button type="button" class="secondary" id="prev" disabled>Back</button><button type="button" class="primary" id="next">Review the queued change →</button></div>
-<p class="stage-note">This replay never signs or spends. The Hedera receipt is historical.</p>
-</aside>
+<p id="result-next" hidden><a href="/check/" id="recovery">Check without AI</a></p>
 </section>
-<section class="proof" id="proof" aria-label="Hedera evidence">
-<div class="proof-left"><h2 id="proofTitle">Verify the original run on Hedera</h2><p id="live" role="status">Reading the current testnet market…</p></div>
-<div class="prooflinks" id="prooflinks"></div>
-</section><div class="receipts" aria-labelledby="receiptTitle">
-<div class="receipt-intro"><div class="eyebrow">Independent testnet evidence</div><h2 id="receiptTitle">Check the chain, not our screenshots</h2><p>Fetch the original records from Hedera and check the order, the payment, and the separate origination proposal. No wallet required.</p></div>
-<button id="verifyHistorical" type="button">Verify Hedera records</button>
-<div id="receiptStatus" role="status" aria-live="polite"></div>
-<p class="receipt-note">Historical verification only. The replay’s matched control uses recorded market data. The origination receipt has no linked payment; this check does not establish when the agent decided or prove that no other transaction occurred.</p>
-</div>
-<section class="receipts" id="hcs-proof" aria-labelledby="hcsProofTitle">
-<div class="receipt-intro"><div class="eyebrow">Separate live Hedera testnet run</div><h2 id="hcsProofTitle">Onchain intent, then payment</h2><p>Hedera Consensus Service recorded the exact queued change, the borrower's starting debt of <strong>1 test HBAR</strong>, and the planned repayment <strong>8.4 seconds before</strong> the payment.</p></div>
-<div class="prooflinks" aria-label="HCS run records"><a href="https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xd8a4dee2ae6579b455805bc945ca802e448598e97dc99c774a96f0a6136ad832" target="_blank" rel="noopener">Queued rule ↗</a><a href="https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/6" target="_blank" rel="noopener">HCS intent · 6 ↗</a><a href="https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x0db1d88db5410874af680a446a94c24b7923c63d1c1447bdbad1343985a0956e" target="_blank" rel="noopener">Repayment ↗</a><a href="https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11743470/messages/7" target="_blank" rel="noopener">HCS outcome · 7 ↗</a><a href="https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x1e45961ea48e9190a779a00beaada0e414633dd90ccaddc5a569d428e8c8c347" target="_blank" rel="noopener">66.90% activation ↗</a></div>
-<p class="receipt-note">The outcome links the successful 0.04942971 test HBAR repayment to the original intent. The remaining debt was 0.95057029 test HBAR. The threshold changed from 68% to 66.90% after payment. This run is separate from the matched loans above, whose recorded threshold changed from 72% to 68%.</p>
+<p id="announcement" class="sr" role="status" aria-atomic="true"></p>
 </section>
-<div class="details"><details><summary>How this differs from a price alert</summary><div class="detailgrid"><p>RuleShift reads a governance notice, matches it against the test market’s queue and uses deterministic rules to decide whether it may repay. The deployment sets the cap; the agent pays its own test HBAR.</p><p>The workspace replays two recorded decisions. It does not run the model or take your funds. <a href="https://governance.aave.com/t/arfc-chaos-labs-ethereum-v2-lt-reductions-04-15-2024/17369" target="_blank" rel="noopener">Background: Aave’s published threshold proposal</a>.</p></div></details></div>
+<section class="links" aria-label="More tools">
+<a href="/compare/"><b>Compare options <span aria-hidden="true">↗</span></b><small>Simulation · No funds move</small></a>
+<a href="/evidence/"><b>Verify receipts <span aria-hidden="true">↗</span></b><small>Historical evidence · Earlier transactions</small></a>
+<a href="/replay/"><b>Replay a decision <span aria-hidden="true">↗</span></b><small>Recorded testnet repayment</small></a>
+</section>
 </main>
-<footer class="foot"><div class="wrap"><span>RuleShift · ETHGlobal Agentic Markets</span><span>Custom Hedera test market. Not a lending service.</span></div></footer>
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const CAP=5000000n, NEEDED=3380000n;
-const OUT={start:1.043496,paid:1.0802236,safe:1.02,risk:.985524,hold:.9662};
-const hashes={
- queue:'0xeee90425b5061537b49896180c59847cab02ec22541d1786e3db4053d49cc959',
- repay:'0xbad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4',
- activation:'0x04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26',
- orig:'0x119179b72a64797d8f2c87309326b2de1a6443d34cc98e59e12ab8ef3b7c6cec'
-};
-const market='0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
-const repayBorrower='0x834e9a0935c9c097bc2702596ffbcf0c15600f41';
-const holdBorrower='0xf586fddb413d4ffec01779f928b38da5836512d6';
-const controlBorrower='0x5a044bec9dcab9f8194ee06cfcb3d9983d347958';
-const rpcUrl='https://testnet.hashio.io/api';
-let live, scen='risk', step=0;
-function tiny(value){
-  if(!/^(?:\d+(?:\.\d{0,8})?|\.\d{1,8})$/.test(value))return null;
-  const [a,b='']=value.split('.');
-  const n=BigInt(a)*100000000n+BigInt(b.padEnd(8,'0'));
-  return n<=100000000n?n:null;
-}
-function fmt(n,dec=4){let s=n.toString().padStart(9,'0');return s.slice(0,-8)+'.'+s.slice(-8).slice(0,dec)}
-function amountText(n){return fmt(n,8).replace(/0+$/,'').replace(/\.$/,'')}
-function data(){
-  const cap=tiny($('cap').value);
-  return {cap,low:cap!==null&&cap<NEEDED,what:cap!==null&&cap!==CAP,hold:scen==='hold'};
-}
-const steps=['Notice','Verify','Decide','Outcome'];
-function go(value){step=Math.min(3,Math.max(0,value));draw();}
-function pick(name){scen=name;step=0;draw();}
-function proofLink(name,hash,kind='transaction'){
-  return '<a target="_blank" rel="noopener" href="https://hashscan.io/testnet/'+kind+'/'+hash+'">'+name+' ↗</a>';
-}
-function metric(label,value,unit,note,alert=false){return '<div class="metric'+(alert?' alert':'')+'"><span class="cap">'+label+'</span><strong>'+value+' <small>'+unit+'</small></strong><em>'+note+'</em></div>'}
-function renderChart(state){
-  const h=state.hold, low=state.low;
-  const label=h?'Debt remains at 0.9662 HBAR':'Loan health for the protected position and untouched control';
-  const xs=[79,314,548], y=v=>Math.round(143-(v-.97)*1000);
-  const grid=[1.10,1.05,1.00,.98].map(n=>'<line x1="69" y1="'+y(n)+'" x2="571" y2="'+y(n)+'" stroke="'+(n===1?'#ad5650':'#dee5d9')+'" '+(n===1?'stroke-dasharray="6 4"':'')+'/><text x="58" y="'+(y(n)+4)+'" text-anchor="end" class="axis '+(n===1?'axisRisk':'')+'">'+n.toFixed(2)+'</text>').join('');
-  const path=(vals)=>vals.map((v,i)=>(i?'L':'M')+xs[i]+' '+y(v)).join(' ');
-  const pin=(x,y,color,r=4)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" stroke="#fafbf5" stroke-width="2"/>';
-  const lim=step<2?0:step===2?1:2;
-  const yes=[OUT.start,low?OUT.start:OUT.paid,low?OUT.risk:OUT.safe], no=[OUT.start,OUT.start,OUT.risk];
-  const line=(vals,color,ghost=false)=>'<path d="'+path(vals)+'" fill="none" stroke="'+color+'" stroke-width="'+(ghost?2:3)+'" '+(ghost?'stroke-dasharray="3 7" opacity=".40"':'')+' stroke-linecap="round"/>';
-  const xt=['Before change','Agent decision','After activation'].map((l,i)=>'<text x="'+xs[i]+'" y="169" text-anchor="middle" class="axis">'+l+'</text>').join('');
-  const plot=h? '<text x="59" y="34" text-anchor="end" class="axis">1.00</text><text x="59" y="86" text-anchor="end" class="axis">0.97</text><text x="59" y="137" text-anchor="end" class="axis">0.94</text><path d="M69 30H571 M69 82H571 M69 133H571" stroke="#dee5d9"/><path d="M79 88H548" stroke="#247750" stroke-width="3" stroke-dasharray="'+(step===3?'none':'5 7')+'"/>'+pin(79,88,'#247750')+(step>=2?pin(314,88,'#247750'):'')+(step===3?pin(548,88,'#247750'):'')+'<text x="79" y="169" text-anchor="middle" class="axis">Before</text><text x="314" y="169" text-anchor="middle" class="axis">Decision</text><text x="548" y="169" text-anchor="middle" class="axis">After check</text>':
-  '<rect x="69" y="'+y(1)+'" height="'+(147-y(1))+'" width="502" fill="#fbeae5"/>'+grid+line(no,'#8b776d',true)+line(yes,low?'#ad4e44':'#247750',true)+(lim>0?line(no.slice(0,lim+1),'#68796e')+line(yes.slice(0,lim+1),low?'#ad4e44':'#247750'):'')+pin(79,y(OUT.start),'#247750')+(lim>0?pin(314,y(yes[1]),low?'#ad4e44':'#247750'):'')+(lim===2?pin(548,y(no[2]),'#a63428',6)+(low?'':pin(548,y(yes[2]),'#247750',6)):'')+xt;
-  $('chart').innerHTML='<title id="graphTitle">'+label+'; dotted portions indicate not yet reached.</title>'+plot;
-}
-function draw(){
-  const s=data(), {hold,low,what,cap}=s;
-  $('case-risk').setAttribute('aria-pressed',String(!hold));$('case-hold').setAttribute('aria-pressed',String(hold));
-  $('mode').textContent=hold||!what?'Recorded decision replay':'What if · local rehearsal';
-  $('reviewHeading').textContent=hold?'Check the scope':'Review this change';
-  $('notice').textContent=hold?'A separate notice lowers origination LTV to 60% for new HBAR loans.':'The test market queued a liquidation threshold cut from 72% to 68%.';
-  $('capBox').hidden=hold;$('presets').hidden=hold;
-  $('chartKicker').textContent=hold?'Existing position · no action':'Matched positions';
-  $('chartHeading').textContent=hold?'Same loan. Same debt.':'Two identical loans';
-  $('chartSub').textContent=hold?'The new borrowing limit does not change existing debt.':'Both open at 1.043496 health. Collateral price stays fixed.';
-  $('ruleDelta').textContent=hold?'60% · new loans':'72% → 68%';
-  $('legend').innerHTML=hold?'<span><i class="dot"></i>Existing borrower debt in HBAR</span>':'<span><i class="dot"></i>'+(low?'No automatic protection':'Protected loan')+'</span><span><i class="dot gray"></i>Untouched control</span><span><i class="dot red"></i>Below 1.00: eligible for liquidation</span>';
-  $('steps').innerHTML=steps.map((label,i)=>'<button type="button" class="step '+(i<step?'passed':'')+'" data-step="'+i+'" '+(i===step?'aria-current="step"':'')+(i>step+1||(!hold&&cap===null&&i>1)?' disabled':'')+'><b>0'+(i+1)+'</b>'+label+'</button>').join('');
-  renderChart(s);
-  if(hold){
-    $('metrics').innerHTML=metric('Debt at review','0.9662','HBAR','Existing loan')+metric('Debt after decision','0.9662','HBAR',step===3?'Unchanged · no transaction':'Expected to stay unchanged');
-  }else{
-    const a=step===3?(low?'0.985524':'1.020000'):step===2&&!low?'1.080224':'1.043496';
-    const b=step===3?'0.985524':'1.043496';
-    $('metrics').innerHTML=metric('Protected loan',a,'health',step>=2&&!low?'Debt 0.9662 HBAR':'Debt 1.0000 HBAR',step===3&&low)+metric('Untouched control',b,'health',step===3?'Eligible, not liquidated':'Debt 1.0000 HBAR',step===3);
-  }
-  let verdict,title,body;
-  if(hold){
-    [verdict,title,body]=[
-      ['NOTICE','A new borrowing limit','The 60% limit applies at origination. Start with the existing borrower’s debt: 0.9662 test HBAR.'],
-      ['VERIFIED','The queue matches the notice','Hedera contains a 60% origination rule. This is not a liquidation threshold change.'],
-      ['HOLD','No repayment needed','The agent leaves the existing loan alone. The decision sends no transaction.'],
-      ['UNCHANGED','0 HBAR moved','The separate HOLD borrower’s debt is unchanged at 0.9662 test HBAR.']
-    ][step];
-  }else if(cap===null){
-    [verdict,title,body]=['CHECK CAP','Enter a valid cap','Use a number between 0 and 1 HBAR, with at most eight decimal places.'];
-  }else{
-    [verdict,title,body]=[
-      ['AT RISK','Safe now. Exposed after the change.','Without action, projected loan health drops from 1.043496 to 0.985524. Below 1.00 means eligible for liquidation.'],
-      ['VERIFIED','A real change, not just a memo','The queued 68% threshold is independently visible on Hedera. Protecting this loan to 1.02 health requires 0.0338 test HBAR.'],
-      low?['ESCALATE','Ask the borrower. Don’t spend.','Protection needs 0.0338 HBAR. That is '+amountText(NEEDED-cap)+' HBAR above your rehearsal cap. No repayment would be sent.']:['REPAY',what?'The rehearsal allows 0.0338 HBAR':'Repaid 0.0338 test HBAR',what?'The required repayment is within your rehearsal cap. This scenario does not send funds.':'The real repayment reduced debt from 1.0000 to 0.9662 HBAR, about 2 minutes before activation.'],
-      low?['NO PAYMENT','Without approval, the loan is exposed','In this simulation, neither loan is repaid. Both would reach 0.985524. The original live receipt below is unchanged.']:['PROTECTED','One loan stayed above the line',what?'Under your rehearsal cap, the protected loan would reach 1.02. The untouched loan would reach 0.985524.':'After the threshold dropped, the protected loan held at 1.02. The untouched loan reached 0.985524: eligible, not liquidated.']
-    ][step];
-  }
-  $('decisionTag').textContent=verdict;
-  $('decisionTag').classList.toggle('warn', ['AT RISK','ESCALATE','CHECK CAP','NO PAYMENT'].includes(verdict));
-  $('decisionTitle').textContent=title;$('decisionBody').textContent=body;
-  $('prev').disabled=step===0;$('next').disabled=!hold&&cap===null;
-  $('next').textContent=(hold?['Verify the queued limit →','Reveal the decision →','See unchanged debt →','Start this replay again ↺']:['Verify the queued change →','Reveal the decision →','See both loans after activation →','Start this replay again ↺'])[step];
-  $('proofTitle').textContent=what&&!hold?'Original Hedera run · not changed by rehearsal':'Verify the original run on Hedera';
-  $('prooflinks').innerHTML=hold?proofLink('Origination proposal',hashes.orig)+proofLink('Test market',market,'address'):proofLink('Queued change',hashes.queue)+proofLink('Repayment',hashes.repay)+proofLink('Activation',hashes.activation);
-  liveLine();
-}
-function liveLine(){
-  if(!live){$('net').textContent='Hedera testnet';$('live').textContent='Reading the current testnet market…';return}
-  $('net').classList.toggle('bad',!!live.error);
-  $('net').textContent=live.error?'Saved evidence':'Live Hedera reads';
-  if(live.error){$('live').textContent='Live read unavailable. The saved replay and explorer links still work.';return}
-  $('live').textContent=scen==='hold'?'Live block '+live.block+' · HOLD borrower debt '+live.hold+' HBAR.':'Live block '+live.block+' · market threshold '+live.lt+'% · protected '+live.protected+' / control '+live.control+'.';
-}
-const word = (hex,i=0) => {
-  const w=hex.slice(2+i*64,66+i*64);
-  if(!/^[0-9a-f]{64}$/i.test(w))throw Error('Invalid ABI response');
-  return BigInt('0x'+w);
-};
-async function rpc(method,params){
-  const res=await fetch(rpcUrl,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(6000)});
-  if(!res.ok)throw Error('RPC unavailable');
-  const data=await res.json();if(data.error||!/^0x[0-9a-f]+$/i.test(data.result??''))throw Error('Invalid RPC result');return data.result;
-}
-async function read(){
-  try{
-    const b=await rpc('eth_blockNumber',[]);
-    const call=(sig,addr)=>rpc('eth_call',[{to:market,data:sig+(addr?addr.slice(2).padStart(64,'0'):'')},b]);
-    const [t,p,c,h]=await Promise.all([call('0xe4864731'),call('0x6ad9f9df',repayBorrower),call('0x6ad9f9df',controlBorrower),call('0x55f57510',holdBorrower)]);
-    live={block:BigInt(b).toString(),lt:(Number(word(t))/100).toFixed(2),protected:(Number(word(p))/1e18).toFixed(6),control:(Number(word(c))/1e18).toFixed(6),hold:fmt(word(h,1))};
-  }catch{live={error:true}}
-  liveLine();
-}
-$('case-risk').addEventListener('click',()=>pick('risk'));$('case-hold').addEventListener('click',()=>pick('hold'));
-$('next').addEventListener('click',()=>go(step===3?0:step+1));$('prev').addEventListener('click',()=>go(step-1));
-$('steps').addEventListener('click',e=>{const btn=e.target.closest('[data-step]');if(btn&&!btn.disabled){const n=Number(btn.dataset.step);go(n);$('steps').querySelector('[data-step="'+n+'"]').focus();}});
-$('cap').addEventListener('input',()=>{if(step>1)step=1;draw()});
-$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-cap]');if(!b)return;$('cap').value=b.dataset.cap;go(2);});
-draw();read();
-
-const RS_MARKET='0x48d5bdf04ee35c361a60f6a5735cc5a7b5f4058d';
-const RS_LT='0x0aaa3eabdcb1dd2fa2842ba987f9e74f6074865609d82a57a242d9610daddcfc';
-const RS_ORIG='0xb1a3ca354b0e68f4c28dd8dcd4961f06fdc8643ac3c1e4eab532783efd77b0b5';
-const RS_BORROWER='0x000000000000000000000000834e9a0935c9c097bc2702596ffbcf0c15600f41';
-const RS_HEX=['eee90425b5061537b49896180c59847cab02ec22541d1786e3db4053d49cc959','bad4d17bb425905f6ad3a0eb16e792c54c2cba521019809731cf445060556df4','04c9e48d5931cb2a1d13c7593540f919c12639e5cc1c266ada9ca0faa46d5f26','119179b72a64797d8f2c87309326b2de1a6443d34cc98e59e12ab8ef3b7c6cec'];
-const RS_SELECT=['d2da9e02','12f1b510','59db6e85','d2da9e02'];
-const RS_TOPICS=['0xec1c029a5f538afe0bc99293f3453efbec3f0781dd243b0fcc8adc106ef811de','0x07178c166b5aef4d8409e6bbfd0e7b1ad42c92eb65903a5e5482166f3f4e62f0','0x1293290171c47e31c2666fed7669ce34d7b31b1fe8ccbbc2e331bfd19cd9403f','0xec1c029a5f538afe0bc99293f3453efbec3f0781dd243b0fcc8adc106ef811de'];
-function rsCheck(ok){if(!ok)throw new Error('Hedera record did not match the historical run');}
-function rsWords(data){rsCheck(/^0x(?:[0-9a-f]{64})+$/i.test(data??''));return data.slice(2).match(/.{64}/g).map(x=>'0x'+x.toLowerCase());}
-function rsTime(s){const x=/^(\d+)\.(\d{9})$/.exec(s??'');rsCheck(x);return BigInt(x[1])*1000000000n+BigInt(x[2]);}
-function rsVerify(records){
-rsCheck(records.length===4);
-const [q,p,a,h]=records.map((r,i)=>{
-rsCheck(r&&r.hash?.toLowerCase()==='0x'+RS_HEX[i]&&r.result==='SUCCESS'&&r.to?.toLowerCase()===RS_MARKET&&r.contract_id==='0.0.11729190');
-const call=r.function_parameters?.toLowerCase()??'';
-rsCheck(call.startsWith('0x'+RS_SELECT[i]));
-const w=rsWords('0x'+call.slice(10));
-const l=(r.logs??[]).filter(l=>l.address?.toLowerCase()===RS_MARKET&&l.contract_id==='0.0.11729190'&&l.topics?.[0]?.toLowerCase()===RS_TOPICS[i]);
-rsCheck(l.length===1);
-return {call:w,log:rsWords(l[0].data),key:l[0].topics?.[1]?.toLowerCase(),at:rsTime(r.timestamp),amount:BigInt(r.amount)};
-});
-rsCheck(q.key===RS_LT&&q.call[0]===RS_LT&&BigInt(q.call[1])===6800n&&q.call[1]===q.log[0]&&q.call[2]===q.log[1]&&q.amount===0n);
-rsCheck(p.key===RS_BORROWER&&p.call[0]===RS_BORROWER&&p.call[1]===RS_LT&&BigInt(p.call[2])===100000000n&&p.call[3]===q.call[1]&&p.call[4]===q.call[2]&&BigInt(p.log[0])===3380000n&&p.amount===3380000n);
-rsCheck(a.key===RS_LT&&a.call[0]===RS_LT&&a.log[0]===q.call[1]&&a.amount===0n&&q.at<p.at&&p.at<a.at);
-rsCheck(h.key===RS_ORIG&&h.call[0]===RS_ORIG&&BigInt(h.call[1])===6000n&&h.log[0]===h.call[1]&&h.log[1]===h.call[2]&&h.amount===0n);
-return {seconds:Number(a.at-p.at)/1e9, after:BigInt(p.call[2])-p.amount};
-}
-const rsBtn=document.getElementById('verifyHistorical');
-rsBtn.addEventListener('click',async()=>{
-const status=document.getElementById('receiptStatus');
-rsBtn.disabled=true;status.textContent='Checking four public Hedera records…';
-try{
-const rows=await Promise.all(RS_HEX.map(async h=>{const r=await fetch('https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x'+h,{signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('Mirror unavailable');return r.json();}));
-const v=rsVerify(rows);
-status.textContent='REPAY verified: 0.0338 test HBAR reached the market '+v.seconds.toFixed(1)+' seconds before the 68% rule activated. Recorded debt reconciles to 0.9662 HBAR.\nHOLD proposal verified: 60% origination LTV. The recorded decision has no linked repayment.';
-}catch{status.textContent='Could not verify the records right now. The original transaction links remain above.';}
-finally{rsBtn.disabled=false;}
-});
-</script>
-</body>
-</html>
-
+<footer class="shell">RuleShift · Read only · Not a lending service</footer>
+</body></html>

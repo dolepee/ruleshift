@@ -1,1 +1,46 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Check whether a lending rule affects your loan | RuleShift</title><link rel="stylesheet" href="/lab/assets/lab.css"><script defer src="/lab/assets/lab.js"></script></head><body data-mode="model"><header class="nav"><nav class="wrap" aria-label="RuleShift"><a class="brand" href="/">RuleShift</a><a href="/analyze/" aria-current="page">Analyze a notice</a><a href="/compare/">Compare options</a><a href="/evidence/">Verify receipts</a></nav></header><main class="wrap"><section class="hero"><div class="eyebrow">RuleShift · read only</div><h1>Check whether a lending rule affects your loan</h1><p>Paste a public governance notice. RuleShift quotes the proposed change, checks what is queued on its Hedera test market, and explains whether the notice is safe to rely on. No wallet or transaction.</p></section><div class="grid"><form id="lab-form" class="panel"><label for="notice">Governance notice</label><textarea id="notice" name="notice" maxlength="1600" rows="8" required placeholder="Paste a governance notice with the market, rule and new value."></textarea><p class="small">Use public notices only. The model sees your text when model analysis is enabled. You can also check supported rules in your browser without calling a model.</p><button type="button" class="quiet" id="example">Load a sample notice</button><button type="submit">Analyze notice</button></form><section class="panel result" aria-labelledby="result-title"><h2 id="result-title">Result</h2><p id="status" role="status">Run the check to see the result here.</p><div id="detail"></div></section></div><nav class="next" aria-label="Other ways to verify"><a href="/check/">Check with browser rules</a> <a href="/evidence/">Verify previous repayments</a></nav><section class="panel"><h2>What a mismatch looks like</h2><p>In a previous live check, Luna extracted a proposed 68% liquidation threshold, but Hedera showed 69% queued. RuleShift refused, and no transaction was sent. This is a recorded result, not a new analysis.</p></section></main><footer><div class="wrap">Hedera test market. No wallet connection, signatures, or payments.</div></footer></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f5ef">
+<meta name="description" content="Check a public lending rule against the queue on RuleShift’s Hedera test market.">
+<title>Check a lending rule | RuleShift</title>
+<link rel="stylesheet" href="/lab/assets/decision.css">
+<script type="module" src="/lab/assets/decision.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><nav class="shell" aria-label="Product">
+<a class="brand" href="/" aria-label="RuleShift home"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18M4 13h6l3-7h7M13 6l-1 4m1-4 3 2"/></svg>RuleShift</a>
+<a href="/analyze/" aria-current="page">Check notice</a><a href="/compare/">Compare</a><a href="/evidence/">Receipts</a><a href="/replay/">Replay</a>
+</nav></header>
+<main id="main" class="shell">
+<div class="pagehead"><p class="kicker"><span></span> HEDERA TEST MARKET</p><h1>Check a lending rule</h1><p>See whether a public notice matches the queue and can affect existing loans.</p></div>
+<section class="work" aria-label="Notice check">
+<form id="notice-form">
+<div class="formhead"><label for="notice">Governance notice</label><button type="button" class="textbtn" id="example">Use example</button></div>
+<textarea id="notice" name="notice" maxlength="1600" rows="3" required aria-describedby="input-note" placeholder="Paste the notice here…"></textarea>
+<div class="formfoot"><button type="submit" class="primary" disabled>Check notice <span aria-hidden="true">↗</span></button><a href="/check/" id="fallback">Check without AI</a></div>
+<p id="input-note">Public notices only. Text is sent to an AI model. This check never signs or moves funds.</p>
+</form>
+<section class="verdict" id="result" aria-labelledby="result-title" data-tone="neutral" hidden>
+<p class="kicker" id="result-label"></p>
+<h2 id="result-title" tabindex="-1"></h2>
+<p id="result-reason"></p>
+<div class="facts" id="facts" hidden>
+<div><h3>From your notice</h3><p id="proposal" class="figure"></p><blockquote id="quote"></blockquote></div>
+<div><h3>On Hedera</h3><p id="chain" class="figure"></p><p id="block" class="meta"></p></div>
+</div>
+<p id="result-next" hidden><a href="/check/" id="recovery">Check without AI</a></p>
+</section>
+<p id="announcement" class="sr" role="status" aria-atomic="true"></p>
+</section>
+<section class="links" aria-label="More tools">
+<a href="/compare/"><b>Compare options <span aria-hidden="true">↗</span></b><small>Simulation · No funds move</small></a>
+<a href="/evidence/"><b>Verify receipts <span aria-hidden="true">↗</span></b><small>Historical evidence · Earlier transactions</small></a>
+<a href="/replay/"><b>Replay a decision <span aria-hidden="true">↗</span></b><small>Recorded testnet repayment</small></a>
+</section>
+</main>
+<footer class="shell">RuleShift · Read only · Not a lending service</footer>
+</body></html>
